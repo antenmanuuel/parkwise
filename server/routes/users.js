@@ -439,7 +439,7 @@ router.get('/billing-history', verifyToken, async (req, res) => {
             billingItems.push({
                 _id: reservation._id.toString(),
                 date: reservation.createdAt,
-                description: `Parking at ${lotName} (Reservation #${reservation.reservationId?.substring(0, 8) || 'Unknown'})`,
+                description: `Parking at ${lotName} (Reservation #${reservation.reservationId || 'Unknown'})`,
                 amount: reservation.totalPrice || 0,
                 originalAmount: reservation.totalPrice || 0,
                 status: 'Paid',
@@ -1082,7 +1082,7 @@ router.get('/receipt/:id/pdf', verifyToken, async (req, res) => {
             billingItems.push({
                 _id: reservation._id.toString(),
                 date: reservation.createdAt,
-                description: `Parking at ${reservation.lotId?.name || 'Unknown Lot'} (Reservation #${reservation.reservationId?.substring(0, 8) || 'Unknown'})`,
+                description: `Parking at ${reservation.lotId?.name || 'Unknown Lot'} (Reservation #${reservation.reservationId || 'Unknown'})`,
                 amount: reservation.totalPrice || 0,
                 status: 'Paid',
                 type: 'reservation'
@@ -1118,8 +1118,8 @@ router.get('/receipt/:id/pdf', verifyToken, async (req, res) => {
             margin: 50,
             size: 'A4',
             info: {
-                Title: 'P4SBU Payment Receipt',
-                Author: 'P4SBU Parking System'
+                Title: 'ParkWise Payment Receipt',
+                Author: 'ParkWise Parking System'
             }
         });
 
@@ -1181,7 +1181,7 @@ router.get('/receipt/:id/pdf', verifyToken, async (req, res) => {
 
         // Add footer
         doc.font(bodyFont).fontSize(10).fillColor(darkGray).text(
-            'P4SBU Parking System - Official Receipt',
+            'ParkWise Parking System - Official Receipt',
             50, doc.page.height - 50,
             { align: 'center', width: doc.page.width - 100 }
         );

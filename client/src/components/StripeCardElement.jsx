@@ -9,22 +9,8 @@
 
 import React, { useState } from 'react';
 import { CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { FaLock, FaSave } from 'react-icons/fa';
-
-const CARD_ELEMENT_OPTIONS = {
-    style: {
-        base: {
-            fontSize: '16px',
-            color: '#424770',
-            '::placeholder': {
-                color: '#aab7c4',
-            },
-        },
-        invalid: {
-            color: '#9e2146',
-        },
-    },
-};
+import { FaLock } from 'react-icons/fa';
+import { getTheme } from '../utils/theme';
 
 const StripeCardElement = ({ darkMode, onPaymentMethodCreated, buttonText = 'Save Card' }) => {
     const stripe = useStripe();
@@ -79,54 +65,48 @@ const StripeCardElement = ({ darkMode, onPaymentMethodCreated, buttonText = 'Sav
         setCardComplete(event.complete);
     };
 
+    const t = getTheme(darkMode);
+    const cardOptions = {
+        style: {
+            base: {
+                fontSize: '15px',
+                fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+                color: darkMode ? '#ffffff' : '#111827',
+                '::placeholder': { color: '#9ca3af' },
+            },
+            invalid: { color: '#dc2626', iconColor: '#dc2626' },
+        },
+    };
+
     return (
-        <div className={`w-full ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-            <form onSubmit={handleSubmit}>
-                <div className={`p-4 rounded-md mb-4 ${darkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                    <p className="text-sm mb-2 flex items-center">
-                        <FaLock className="inline-block mr-1 text-green-500" />
-                        Secure credit card payment
-                    </p>
-                    <div className={`p-3 rounded-md ${darkMode ? 'bg-gray-800 border border-gray-600' : 'bg-white border border-gray-300'}`}>
-                        <CardElement
-                            options={CARD_ELEMENT_OPTIONS}
-                            onChange={handleCardChange}
-                            className="py-2"
-                        />
-                    </div>
-                    {error && (
-                        <div className="mt-2 text-red-500 text-sm">
-                            {error}
-                        </div>
-                    )}
+        <form onSubmit={handleSubmit} className="w-full">
+            <label className={t.label}>Card details</label>
+            <div className={`rounded-md border px-3 py-2.5 ${darkMode ? 'bg-gray-900 border-gray-600' : 'bg-white border-gray-300'} ${error ? 'border-red-500' : ''}`}>
+                <CardElement options={cardOptions} onChange={handleCardChange} />
+            </div>
+            {error && <p className="mt-1 text-sm text-red-600" role="alert">{error}</p>}
 
-                    {/* Save card option */}
-                    <label className={`flex items-center mt-3 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                        <input
-                            type="checkbox"
-                            checked={saveCard}
-                            onChange={() => setSaveCard(!saveCard)}
-                            className="mr-2"
-                        />
-                        <span className="flex items-center text-sm">
-                            <FaSave className="mr-1" /> Save card for future payments
-                        </span>
-                    </label>
-                </div>
+            <label className={`mt-3 flex items-center gap-2 text-sm ${t.body}`}>
+                <input
+                    type="checkbox"
+                    checked={saveCard}
+                    onChange={() => setSaveCard(!saveCard)}
+                    className="size-4 rounded accent-sbu"
+                />
+                Save this card for future payments
+            </label>
+            <p className={`mt-1 flex items-center gap-1.5 text-xs ${t.muted}`}>
+                <FaLock className="size-3" aria-hidden="true" /> Card details go straight to Stripe and never touch our servers.
+            </p>
 
-                <button
-                    type="submit"
-                    disabled={processing || !stripe}
-                    className={`w-full py-2 px-4 rounded-md font-medium
-                        ${processing || !stripe || !cardComplete
-                            ? 'bg-gray-400 cursor-not-allowed'
-                            : 'bg-blue-600 hover:bg-blue-700'
-                        } text-white`}
-                >
-                    {processing ? 'Processing...' : buttonText}
-                </button>
-            </form>
-        </div>
+            <button
+                type="submit"
+                disabled={processing || !stripe || !cardComplete}
+                className={`mt-4 w-full ${t.btn.primary}`}
+            >
+                {processing ? 'Processing…' : buttonText}
+            </button>
+        </form>
     );
 };
 

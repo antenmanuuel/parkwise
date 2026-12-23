@@ -1,356 +1,288 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  FaBell, FaCalendarAlt, FaChevronRight, FaCreditCard, FaIdCard,
+  FaMapMarkedAlt, FaReceipt, FaUserCircle, FaCalendarPlus
+} from "react-icons/fa";
+import { LotService } from "../utils/api";
+import { sbuLocations } from "../utils/sbuLocations";
+import { lotCode } from "../utils/lots";
+
+// Official 2025-26 rates from Stony Brook Mobility & Parking Services
+const RATES = [
+  { name: "Commuter Core", detail: "Lots 2, 3, 6A", price: "$135", unit: "/ semester" },
+  { name: "Commuter Perimeter", detail: "Lots 5, 5A, 5B, 40", price: "$90", unit: "/ semester" },
+  { name: "Residential Perimeter", detail: "Your assigned zone", price: "$90", unit: "/ semester" },
+  { name: "Faculty/Staff Red Zone", detail: "Red Zone lots", price: "Free", unit: "" },
+  { name: "Visitor pay-by-plate", detail: "$17.50 daily max", price: "$2.50", unit: "/ hour" },
+  { name: "EV charging", detail: "ChargePoint stations", price: "$1.86", unit: "/ hour" },
+];
+
+// Stats strip is 2 columns on mobile, 4 on desktop; dividers sit between columns only
+const STAT_CELL_CLASSES = ["", "pl-6 border-l", "md:pl-6 md:border-l", "pl-6 border-l"];
+
+const BUILDINGS = [...new Map(sbuLocations.map(b => [b.name, b])).values()]
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+// Distance in meters between [lng, lat] and { latitude, longitude }
+const distanceMeters = ([lng, lat], location) => {
+  const toRad = deg => deg * Math.PI / 180;
+  const dLat = toRad(location.latitude - lat);
+  const dLng = toRad(location.longitude - lng);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat)) * Math.cos(toRad(location.latitude)) * Math.sin(dLng / 2) ** 2;
+  return 6371e3 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
 
 const Home = ({ darkMode, isAuthenticated, user }) => {
   const navigate = useNavigate();
+  const [lots, setLots] = useState([]);
+  const [lotsLoaded, setLotsLoaded] = useState(false);
+  const [buildingName, setBuildingName] = useState("");
 
-  // Quick Links data
-  const quickLinks = [
-    {
-      title: "Purchase a permit",
-      description: "Purchase a new parking permit",
-      route: "/permit",
-      icon: "P"
-    },
-    {
-      title: "Manage citations",
-      description: "Pay a citation or view history",
-      route: "/citation",
-      icon: "C"
-    },
-    {
-      title: "Manage permits",
-      description: "View or update your existing permits",
-      route: "/permit",
-      icon: "M"
-    },
-    {
-      title: "View notifications",
-      description: "Check all your system notifications",
-      route: "/notifications",
-      icon: "N"
-    },
-    {
-      title: "Past reservations",
-      description: "View your parking reservation history",
-      route: "/past-reservations",
-      icon: "R"
-    },
-    {
-      title: "Billing information",
-      description: "Manage payment methods and history",
-      route: "/billing",
-      icon: "B"
-    },
-    {
-      title: "User profile",
-      description: "Update your personal information",
-      route: "/profile",
-      icon: "U"
-    },
-    {
-      title: "Event Parking",
-      description: "Faculty-only special event parking requests",
-      route: "/faculty/event-parking-request",
-      icon: "E"
-    }
+  useEffect(() => {
+    LotService.getAll({ status: "Active" }, 1, 200).then(result => {
+      if (result.success) setLots(result.data.lots);
+      setLotsLoaded(true);
+    });
+  }, []);
+
+  const building = BUILDINGS.find(b => b.name === buildingName);
+  const nearestLots = useMemo(() => {
+    if (!building) return [];
+    return lots
+      .filter(lot => lot.location?.latitude && lot.location?.longitude)
+      .map(lot => ({ ...lot, distance: distanceMeters(building.coordinates, lot.location) }))
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 4);
+  }, [building, lots]);
+
+  const stats = [
+    { label: "Lots & garages", value: lots.length },
+    { label: "Spaces open now", value: lots.reduce((sum, lot) => sum + (lot.availableSpaces || 0), 0), note: "est." },
+    { label: "Visitor pay-by-plate lots", value: lots.filter(lot => lot.features?.isMetered).length },
+    { label: "Lots with EV charging", value: lots.filter(lot => lot.features?.isEV).length },
   ];
 
-  // Parking options data
-  const parkingOptions = [
-    {
-      title: "Commuter Core - Students",
-      price: "$135.00/semester",
-      color: "bg-blue-600"
-    },
-    {
-      title: "Commuter Satellite - Students",
-      price: "$90.00/semester",
-      color: "bg-green-500"
-    },
-    {
-      title: "Commuter Perimeter - Students",
-      price: "$0.00/semester",
-      color: "bg-yellow-500"
-    },
-    {
-      title: "Metered Lots",
-      price: "$2.50/hour",
-      color: "bg-purple-500"
-    },
-    {
-      title: "EV Charging Lots",
-      price: "$1.50/hour + parking fee",
-      color: "bg-teal-500"
-    },
-    {
-      title: "Faculty Permit - Faculty",
-      price: "$50.05/semester",
-      color: "bg-orange-500"
-    }
+  const shortcuts = [
+    { label: "Reservations", description: "Upcoming and past bookings", route: "/past-reservations", icon: FaCalendarAlt },
+    { label: "Permits", description: "Your permits and their status", route: "/past-permits", icon: FaIdCard },
+    { label: "Citations", description: "Pay or review tickets", route: "/past-citations", icon: FaReceipt },
+    { label: "Billing", description: "Payments, refunds, and receipts", route: "/billing", icon: FaCreditCard },
+    { label: "Notifications", description: "Alerts about your account", route: "/notifications", icon: FaBell },
+    { label: "Profile", description: "Personal info and vehicles", route: "/profile", icon: FaUserCircle },
+    ...(user?.userType === "faculty"
+      ? [{ label: "Event parking", description: "Request parking for an event", route: "/faculty/event-parking-request", icon: FaCalendarPlus }]
+      : []),
   ];
 
-  // Handle quick link click
-  const handleQuickLinkClick = (route) => {
-    navigate(route);
+  const dashboardRoute = user?.userType === "admin" ? "/admin-dashboard"
+    : user?.userType === "faculty" ? "/faculty-dashboard" : "/dashboard";
+
+  const t = {
+    heading: darkMode ? "text-white" : "text-gray-900",
+    body: darkMode ? "text-gray-300" : "text-gray-600",
+    muted: darkMode ? "text-gray-400" : "text-gray-500",
+    border: darkMode ? "border-gray-700" : "border-gray-200",
+    divide: darkMode ? "divide-gray-700" : "divide-gray-200",
+    surface: darkMode ? "bg-gray-800" : "bg-white",
+    rowHover: darkMode ? "hover:bg-gray-700/50" : "hover:bg-gray-50",
+    input: darkMode ? "bg-gray-800 border-gray-600 text-white" : "bg-white border-gray-300 text-gray-900",
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-      {/* Hero Section with modern layout */}
-      <div className="flex flex-col lg:flex-row lg:items-center gap-12 mb-16">
-        {/* Image container - left side on desktop, top on mobile */}
-        <div className="lg:w-1/2 w-full">
-          <div className="relative w-full h-[400px] rounded-2xl overflow-hidden shadow-xl transform transition-all duration-500 hover:scale-[1.02]">
-            <div
-              className="absolute inset-0"
-              style={{
-                backgroundImage: "url('https://news.stonybrook.edu/wp-content/uploads/2023/12/fall-2023-sunset.jpg')",
-                backgroundSize: "cover",
-                backgroundPosition: "center"
-              }}
-            ></div>
-            {/* Floating badge */}
-            <div className="absolute top-6 left-6 bg-red-600 text-white px-4 py-2 rounded-full text-sm font-semibold shadow-lg animate-pulse">
-              Stony Brook University
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 md:py-14">
+      {/* Hero: building search */}
+      <section className="grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-10 lg:gap-14 items-start">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sbu">
+            Stony Brook University · Parking
+          </p>
+          <h1 className={`mt-3 text-4xl md:text-5xl font-semibold tracking-tight leading-[1.1] ${t.heading}`}>
+            Park closer to where you're going.
+          </h1>
+          <p className={`mt-4 text-lg max-w-xl ${t.body}`}>
+            Pick a campus building to see the nearest lots, who can park there, and how many spaces are open.
+          </p>
+
+          <label htmlFor="building" className={`block mt-8 text-sm font-medium ${t.heading}`}>
+            Where are you headed?
+          </label>
+          <select
+            id="building"
+            value={buildingName}
+            onChange={e => setBuildingName(e.target.value)}
+            className={`mt-2 w-full min-w-0 max-w-md rounded-md border px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-sbu/40 ${t.input}`}
+          >
+            <option value="">Choose a building…</option>
+            {BUILDINGS.map(b => <option key={b.name} value={b.name}>{b.name}</option>)}
+          </select>
+
+          {building && (
+            <div className={`mt-5 max-w-xl rounded-md border ${t.border} ${t.surface}`}>
+              <div className={`px-4 py-2.5 text-xs font-medium uppercase tracking-wider border-b ${t.border} ${t.muted}`}>
+                Closest to {building.name}
+              </div>
+              {!lotsLoaded ? (
+                <p className={`px-4 py-4 text-sm ${t.muted}`}>Loading lots…</p>
+              ) : nearestLots.length === 0 ? (
+                <p className={`px-4 py-4 text-sm ${t.muted}`}>No lot data available right now.</p>
+              ) : (
+                <ul className={`divide-y ${t.divide}`}>
+                  {nearestLots.map(lot => (
+                    <li key={lot._id} className="flex items-center gap-4 px-4 py-3">
+                      <span
+                        className="flex size-10 shrink-0 items-center justify-center rounded bg-sbu text-sm font-bold text-white"
+                        aria-hidden="true"
+                      >
+                        {lotCode(lot.name)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className={`font-medium ${t.heading}`}>{lot.name}</p>
+                        <p className={`truncate text-sm ${t.muted}`}>{lot.permitTypes?.join(" · ")}</p>
+                      </div>
+                      <div className="text-right text-sm tabular-nums">
+                        <p className={t.heading}>{Math.round(lot.distance)} m</p>
+                        <p className={t.muted}>{Math.max(1, Math.ceil(lot.distance / 80))} min walk</p>
+                      </div>
+                      <div className={`hidden sm:block w-20 text-right text-sm tabular-nums ${t.body}`}>
+                        {lot.availableSpaces} open
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className={`px-4 py-2.5 border-t ${t.border}`}>
+                <Link to="/find-parking" className="text-sm font-medium text-sbu hover:underline">
+                  Open the parking map →
+                </Link>
+              </div>
             </div>
+          )}
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            {user?.userType !== "admin" && (
+              <button
+                onClick={() => navigate("/find-parking")}
+                className="rounded-md bg-sbu px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-sbu-dark"
+              >
+                Find parking
+              </button>
+            )}
+            {isAuthenticated ? (
+              <button
+                onClick={() => navigate(dashboardRoute)}
+                className={`rounded-md border px-5 py-2.5 text-sm font-medium transition-colors ${t.border} ${t.heading} ${t.rowHover}`}
+              >
+                Go to dashboard
+              </button>
+            ) : (
+              <>
+                <button
+                  onClick={() => navigate("/register")}
+                  className={`rounded-md border px-5 py-2.5 text-sm font-medium transition-colors ${t.border} ${t.heading} ${t.rowHover}`}
+                >
+                  Create account
+                </button>
+                <Link to="/login" className={`text-sm font-medium hover:underline ${t.body}`}>Log in</Link>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Content container - right side on desktop, bottom on mobile */}
-        <div className="lg:w-1/2 w-full">
-          <div className="relative">
-            {/* Decorative element */}
-            <div className="absolute -top-10 -left-10 w-20 h-20 bg-red-600 opacity-10 rounded-full blur-xl"></div>
+        <figure className="min-w-0">
+          <img
+            src="https://news.stonybrook.edu/wp-content/uploads/2023/12/fall-2023-sunset.jpg"
+            alt="Aerial view of Stony Brook University's campus in the fall"
+            className="aspect-[4/3] w-full rounded-lg object-cover"
+          />
+          <figcaption className={`mt-2 text-xs ${t.muted}`}>West Campus, fall 2023. Photo: Stony Brook University.</figcaption>
+        </figure>
+      </section>
 
-            <h1 className={`text-4xl md:text-6xl font-bold mb-6 tracking-tighter leading-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-              <span className="text-red-600 block">SBU Parking</span>
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-red-600 to-red-400">Made Simple</span>
-            </h1>
-
-            <p className={`text-xl md:text-2xl mb-8 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-              Find, reserve, and manage your parking spots efficiently with our streamlined platform
+      {/* Live stats from the lot database */}
+      <section className={`mt-14 grid grid-cols-2 md:grid-cols-4 border-y ${t.border}`}>
+        {stats.map((stat, index) => (
+          <div
+            key={stat.label}
+            className={`py-6 ${t.border} ${STAT_CELL_CLASSES[index]}`}
+          >
+            <p className={`text-3xl font-semibold tabular-nums ${t.heading}`}>
+              {lotsLoaded ? stat.value.toLocaleString() : "—"}
+              {stat.note && <span className={`ml-1 text-sm font-normal ${t.muted}`}>{stat.note}</span>}
             </p>
-
-            <div className="flex flex-wrap gap-4">
-              {/* Show appropriate buttons based on user authentication status and type */}
-
-              {/* Find Parking button - show for anyone except admin users */}
-              {(!isAuthenticated || (isAuthenticated && user?.userType !== 'admin')) && (
-                <button
-                  onClick={() => {
-                    console.log('Navigating to Find Parking');
-                    navigate('/find-parking');
-                  }}
-                  className="px-6 py-3 text-base font-medium bg-red-600 text-white rounded-md shadow-lg hover:bg-red-700 hover:shadow-xl transition-all transform hover:-translate-y-1"
-                >
-                  Find Parking
-                </button>
-              )}
-
-              {/* Create Account button - show only for not logged in users */}
-              {!isAuthenticated && (
-                <button
-                  onClick={() => navigate('/register')}
-                  className={`px-6 py-3 text-base font-medium rounded-md transition-all transform hover:-translate-y-1 ${darkMode ? 'bg-gray-800 text-white hover:bg-gray-700' : 'bg-white text-gray-900 hover:bg-gray-100'
-                    } shadow-lg hover:shadow-xl`}
-                >
-                  Create Account
-                </button>
-              )}
-
-              {/* Admin Dashboard button - only for admin users */}
-              {isAuthenticated && user?.userType === 'admin' && (
-                <button
-                  onClick={() => navigate('/admin-dashboard')}
-                  className="px-6 py-3 text-base font-medium bg-blue-600 text-white rounded-md shadow-lg hover:bg-blue-700 hover:shadow-xl transition-all transform hover:-translate-y-1"
-                >
-                  Go to Admin Dashboard
-                </button>
-              )}
-
-              {/* Faculty Dashboard button - only for faculty users */}
-              {isAuthenticated && user?.userType === 'faculty' && (
-                <button
-                  onClick={() => navigate('/faculty-dashboard')}
-                  className="px-6 py-3 text-base font-medium bg-green-600 text-white rounded-md shadow-lg hover:bg-green-700 hover:shadow-xl transition-all transform hover:-translate-y-1"
-                >
-                  Go to Faculty Dashboard
-                </button>
-              )}
-
-              {/* Student Dashboard button - only for student users */}
-              {isAuthenticated && user?.userType === 'student' && (
-                <button
-                  onClick={() => navigate('/dashboard')}
-                  className="px-6 py-3 text-base font-medium bg-indigo-600 text-white rounded-md shadow-lg hover:bg-indigo-700 hover:shadow-xl transition-all transform hover:-translate-y-1"
-                >
-                  Go to Student Dashboard
-                </button>
-              )}
-            </div>
+            <p className={`mt-1 text-sm ${t.muted}`}>{stat.label}</p>
           </div>
-        </div>
-      </div>
+        ))}
+      </section>
 
-      {/* Stats Section - New! */}
-      <div className={`grid grid-cols-1 md:grid-cols-4 gap-6 mb-16 ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-        <div className={`p-8 rounded-xl text-center ${darkMode ? 'bg-gray-800' : 'bg-gray-50'} shadow-sm transition-all hover:shadow-md`}>
-          <div className="text-4xl font-bold text-red-600 mb-2">10,000+</div>
-          <div className="text-sm opacity-70">Parking Spaces</div>
-        </div>
-        <div className={`p-8 rounded-xl text-center ${darkMode ? 'bg-gray-800' : 'bg-gray-50'} shadow-sm transition-all hover:shadow-md`}>
-          <div className="text-4xl font-bold text-red-600 mb-2">5,000+</div>
-          <div className="text-sm opacity-70">Daily Users</div>
-        </div>
-        <div className={`p-8 rounded-xl text-center ${darkMode ? 'bg-gray-800' : 'bg-gray-50'} shadow-sm transition-all hover:shadow-md`}>
-          <div className="text-4xl font-bold text-red-600 mb-2">20+</div>
-          <div className="text-sm opacity-70">Parking Lots</div>
-        </div>
-        <div className={`p-8 rounded-xl text-center ${darkMode ? 'bg-gray-800' : 'bg-gray-50'} shadow-sm transition-all hover:shadow-md`}>
-          <div className="text-4xl font-bold text-red-600 mb-2">24/7</div>
-          <div className="text-sm opacity-70">Support Available</div>
-        </div>
-      </div>
-
-      {/* Quick Links Section */}
-      <div className="mb-16">
-        <div className="flex justify-between items-end mb-8">
-          <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-            What You Can Do Here
+      <div className="mt-14 grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-10 lg:gap-14">
+        {/* Shortcuts */}
+        <section className="min-w-0">
+          <h2 className={`text-lg font-semibold ${t.heading}`}>
+            {isAuthenticated ? "Your parking" : "Get started"}
           </h2>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {quickLinks
-            .filter(link =>
-              // Filter out Event Parking for non-faculty users
-              !(link.title === "Event Parking" && (!isAuthenticated || user?.userType !== "faculty"))
-            )
-            .map((link, index) => (
-              <div
-                key={index}
-                className={`flex flex-col h-full rounded-xl p-6 shadow-sm ${darkMode
-                  ? 'bg-gray-800 border border-gray-700'
-                  : 'bg-white border border-gray-100'
-                  }`}
-              >
-                <div className="flex items-center mb-4">
-                  <div className={`size-12 rounded-lg flex items-center justify-center mr-4 ${index % 4 === 0 ? 'bg-red-600' :
-                    index % 4 === 1 ? 'bg-blue-600' :
-                      index % 4 === 2 ? 'bg-green-600' :
-                        'bg-purple-600'
-                    } text-white font-bold text-lg`}>
-                    {link.icon}
-                  </div>
-                  <h3 className={`text-lg font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                    {link.title}
-                  </h3>
-                </div>
-                <p className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                  {link.description}
-                </p>
+          {isAuthenticated ? (
+            <ul className={`mt-4 rounded-md border divide-y ${t.border} ${t.divide} ${t.surface}`}>
+              {shortcuts.map(shortcut => (
+                <li key={shortcut.route}>
+                  <Link to={shortcut.route} className={`flex items-center gap-4 px-4 py-3.5 transition-colors ${t.rowHover}`}>
+                    <shortcut.icon className={`size-4 shrink-0 ${t.muted}`} aria-hidden="true" />
+                    <span className="flex-1">
+                      <span className={`block text-sm font-medium ${t.heading}`}>{shortcut.label}</span>
+                      <span className={`block text-sm ${t.muted}`}>{shortcut.description}</span>
+                    </span>
+                    <FaChevronRight className={`size-3 ${t.muted}`} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className={`mt-4 rounded-md border p-5 ${t.border} ${t.surface}`}>
+              <FaMapMarkedAlt className="size-5 text-sbu" aria-hidden="true" />
+              <p className={`mt-3 text-sm ${t.body}`}>
+                Anyone can browse lots and the campus map. Create an account to reserve spaces,
+                buy a permit, save your vehicles, and pay citations online.
+              </p>
+              <div className="mt-4 flex gap-4 text-sm font-medium">
+                <Link to="/register" className="text-sbu hover:underline">Create account</Link>
+                <Link to="/login" className={`hover:underline ${t.body}`}>Log in</Link>
               </div>
-            ))}
-        </div>
-      </div>
+            </div>
+          )}
+        </section>
 
-      {/* Parking Options Section */}
-      <div className="mb-16">
-        <div className="flex justify-between items-end mb-8">
-          <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-            Parking Options
-          </h2>
-          <a href="https://www.stonybrook.edu/mobility-and-parking/#" target="_blank" rel="noopener noreferrer" className={`text-sm font-medium ${darkMode ? 'text-red-400' : 'text-red-600'} hover:underline`}>View all permits →</a>
-        </div>
-
-        <div className="relative">
-          {/* Decorative element */}
-          <div className="hidden md:block absolute -bottom-10 right-10 w-40 h-40 bg-blue-500 opacity-5 rounded-full blur-2xl"></div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-            {parkingOptions.map((option, index) => (
-              <div
-                key={index}
-                className={`h-full rounded-xl overflow-hidden shadow-sm ${darkMode ? 'shadow-gray-800' : 'shadow-sm'}`}
-              >
-                <div className={`h-40 ${option.color} flex items-center justify-center text-white relative overflow-hidden`}>
-                  <div className="absolute inset-0 bg-black/10"></div>
-                  <span className="relative z-10 text-3xl font-bold">
-                    {option.title.split(" ")[0].charAt(0)}
-                    {option.title.split(" ")[1]?.charAt(0)}
-                  </span>
-                </div>
-                <div className={`p-5 ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                  <h3 className={`text-base font-semibold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                    {option.title}
-                  </h3>
-                  <p className={`text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                    {option.price}
-                  </p>
-                </div>
-              </div>
-            ))}
+        {/* Official rates */}
+        <section className="min-w-0">
+          <div className="flex items-baseline justify-between">
+            <h2 className={`text-lg font-semibold ${t.heading}`}>Permits and rates</h2>
+            <a
+              href="https://www.stonybrook.edu/mobility-and-parking/parking/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`text-sm hover:underline ${t.muted}`}
+            >
+              Source: SBU Parking ↗
+            </a>
           </div>
-        </div>
+          <table className={`mt-4 w-full rounded-md border text-sm ${t.border} ${t.surface}`}>
+            <tbody className={`divide-y ${t.divide}`}>
+              {RATES.map(rate => (
+                <tr key={rate.name}>
+                  <td className="px-4 py-3">
+                    <span className={`block font-medium ${t.heading}`}>{rate.name}</span>
+                    <span className={`block ${t.muted}`}>{rate.detail}</span>
+                  </td>
+                  <td className={`px-4 py-3 text-right whitespace-nowrap tabular-nums ${t.heading}`}>
+                    <span className="font-semibold">{rate.price}</span>
+                    {rate.unit && <span className={`ml-1 ${t.muted}`}>{rate.unit}</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       </div>
-
-      {/* Info Section */}
-      <div className={`rounded-xl p-8 mb-16 ${darkMode ? 'bg-gray-800/50 border border-gray-700' : 'bg-gray-50 border border-gray-100'
-        }`}>
-        <div className="max-w-3xl mx-auto">
-          <h2 className={`text-2xl font-bold mb-4 text-center ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-            Why Choose P4SBU?
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-8">
-            <div className={`flex flex-col items-center text-center transform transition-transform hover:scale-105`}>
-              <div className={`size-16 rounded-full flex items-center justify-center mb-4 ${darkMode ? 'bg-blue-900/40 text-blue-400' : 'bg-blue-100 text-blue-600'
-                }`}>
-                <svg className="size-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <h3 className={`text-lg font-semibold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                Save Time
-              </h3>
-              <p className={`${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                Quickly find and reserve parking spots without circling the lot.
-              </p>
-            </div>
-
-            <div className={`flex flex-col items-center text-center transform transition-transform hover:scale-105`}>
-              <div className={`size-16 rounded-full flex items-center justify-center mb-4 ${darkMode ? 'bg-green-900/40 text-green-400' : 'bg-green-100 text-green-600'
-                }`}>
-                <svg className="size-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <h3 className={`text-lg font-semibold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                Easy to Use
-              </h3>
-              <p className={`${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                Our intuitive platform makes parking management simple for everyone.
-              </p>
-            </div>
-
-            <div className={`flex flex-col items-center text-center transform transition-transform hover:scale-105`}>
-              <div className={`size-16 rounded-full flex items-center justify-center mb-4 ${darkMode ? 'bg-purple-900/40 text-purple-400' : 'bg-purple-100 text-purple-600'
-                }`}>
-                <svg className="size-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-              </div>
-              <h3 className={`text-lg font-semibold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                Secure & Reliable
-              </h3>
-              <p className={`${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                Count on our system for safe, dependable parking management.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-
     </div>
   );
 };

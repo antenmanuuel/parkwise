@@ -1,4 +1,4 @@
-# P4SBU - Stony Brook University Parking Management System
+# ParkWise - Stony Brook University Parking Management System
 
 CSE 416 Section - Professor Abid Malik
 
@@ -13,11 +13,11 @@ Team Members -
 
 ## Project Overview
 
-The P4SBU Parking Management System is a comprehensive solution designed to modernize and streamline parking operations at Stony Brook University. This full-stack application serves the diverse needs of students, faculty, staff, and visitors by providing an intuitive platform for managing all aspects of campus parking.
+The ParkWise Parking Management System is a comprehensive solution designed to modernize and streamline parking operations at Stony Brook University. This full-stack application serves the diverse needs of students, faculty, staff, and visitors by providing an intuitive platform for managing all aspects of campus parking.
 
 The system offers real-time parking availability information, an advanced reservation system, digital permit management, and secure payment processing. With role-based access control, the platform delivers tailored experiences for regular users, faculty members with specialized parking needs, and administrators who oversee the entire parking infrastructure.
 
-Built with modern web technologies and following responsive design principles, P4SBU ensures accessibility across all devices while maintaining a consistent, user-friendly interface. The application integrates with mapping services for intuitive location finding and implements secure payment processing for reservations, permits, and citation payments.
+Built with modern web technologies and following responsive design principles, ParkWise ensures accessibility across all devices while maintaining a consistent, user-friendly interface. The application integrates with mapping services for intuitive location finding and implements secure payment processing for reservations, permits, and citation payments.
 
 ## Features
 
@@ -93,8 +93,8 @@ The project follows a client-server architecture:
 1. Clone the repository:
 
 ```
-git clone https://github.com/your-username/p4sbu-sbu11.git
-cd p4sbu-sbu11
+git clone https://github.com/your-username/parkwise.git
+cd parkwise
 ```
 
 2. Install dependencies for both client and server:
@@ -150,7 +150,7 @@ STRIPE_SECRET_KEY=your_stripe_secret_key
 STRIPE_WEBHOOK_SECRET=your_stripe_webhook_secret
 
 # Relic configuration
-NEW_RELIC_APP_NAME=P4SBU
+NEW_RELIC_APP_NAME=ParkWise
 NEW_RELIC_LICENSE_KEY=your_new_relic_license_key
 
 # Gemini AI configuration for chatbot
@@ -474,7 +474,7 @@ Test fixtures are located in the `cypress/fixtures` directory:
 ## Project Structure
 
 ```
-p4sbu-sbu11/
+parkwise/
 ├── client/                  # Frontend React application
 │   ├── public/              # Public assets
 │   ├── src/                 # Source files

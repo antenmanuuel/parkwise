@@ -1,12 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { FaRobot, FaTimes, FaPaperPlane, FaUser, FaParking, FaCreditCard, FaQuestionCircle, FaMapMarkerAlt, FaUserCircle, FaExclamationTriangle } from 'react-icons/fa';
-import axios from 'axios';
+import API from '../utils/api';
 
 const Chatbot = ({ darkMode, user, isAuthenticated }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  // True after the bot asks which building the user is visiting, so the next
+  // message (e.g. just "computer science") is treated as the building name
+  const [awaitingBuilding, setAwaitingBuilding] = useState(false);
   const messagesEndRef = useRef(null);
 
   // Initial welcome message
@@ -313,6 +316,11 @@ How can I assist you today?`,
     return randomResponse;
   };
 
+  // The server only returns a buildingRecommendation once it recognized a building;
+  // otherwise its reply asks the user to name one
+  const isAwaitingBuildingName = (intent, responseData) =>
+    intent === 'buildingParking' && !responseData.data?.buildingRecommendation;
+
   // Handle sending messages
   const handleSendMessage = async () => {
     if (!inputMessage.trim()) return;
@@ -329,17 +337,15 @@ How can I assist you today?`,
     setInputMessage('');
     setIsTyping(true);
 
+    const intent = awaitingBuilding ? 'buildingParking' : detectIntent(currentMessage);
+    setAwaitingBuilding(false);
+
     try {
       // If user is authenticated, try to get intelligent response from backend
       if (isAuthenticated) {
-        const intent = detectIntent(currentMessage);
-        const response = await axios.post('/api/chatbot/chat', {
+        const response = await API.post('/chatbot/chat', {
           message: currentMessage,
           intent: intent
-        }, {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          }
         });
 
         if (response.data.success) {
@@ -352,6 +358,7 @@ How can I assist you today?`,
             isAI: true // Mark as AI-generated response
           };
           setMessages(prev => [...prev, botMessage]);
+          setAwaitingBuilding(isAwaitingBuildingName(intent, response.data));
         } else {
           throw new Error('API response failed');
         }
@@ -363,7 +370,6 @@ How can I assist you today?`,
       // Fallback to local responses
       console.log('Using local chatbot response:', error.message);
       setTimeout(() => {
-        const intent = detectIntent(currentMessage);
         const botResponse = generateBotResponse(intent);
 
         const botMessage = {
@@ -381,8 +387,19 @@ How can I assist you today?`,
   };
 
   // Handle quick actions
-  const handleQuickAction = async (action) => {
+  const handleQuickAction = (action) => {
     const actionText = quickActions.find(qa => qa.action === action)?.text || action;
+    sendIntentMessage(actionText, action);
+  };
+
+  // Handle a building picked from the list the bot offered
+  const handleBuildingSelect = (building) => {
+    setAwaitingBuilding(false);
+    sendIntentMessage(building.name, 'buildingParking');
+  };
+
+  // Post a message with a known intent (no intent detection needed)
+  const sendIntentMessage = async (actionText, action) => {
     const actionMessage = {
       id: Date.now(),
       text: actionText,
@@ -396,13 +413,9 @@ How can I assist you today?`,
     try {
       // If user is authenticated, try to get intelligent response from backend
       if (isAuthenticated) {
-        const response = await axios.post('/api/chatbot/chat', {
+        const response = await API.post('/chatbot/chat', {
           message: actionText,
           intent: action
-        }, {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          }
         });
 
         if (response.data.success) {
@@ -415,6 +428,7 @@ How can I assist you today?`,
             isAI: true // Mark as AI-generated response
           };
           setMessages(prev => [...prev, botMessage]);
+          setAwaitingBuilding(isAwaitingBuildingName(action, response.data));
         } else {
           throw new Error('API response failed');
         }
@@ -454,8 +468,8 @@ How can I assist you today?`,
         <button
           onClick={() => setIsOpen(!isOpen)}
           className={`w-14 h-14 rounded-full shadow-lg transition-all duration-300 transform hover:scale-110 flex items-center justify-center ${darkMode
-            ? 'bg-blue-600 hover:bg-blue-700 text-white'
-            : 'bg-blue-500 hover:bg-blue-600 text-white'
+            ? 'bg-sbu hover:bg-sbu-dark text-white'
+            : 'bg-sbu hover:bg-sbu-dark text-white'
             }`}
           aria-label="Open chatbot"
         >
@@ -468,7 +482,7 @@ How can I assist you today?`,
         <div className={`fixed bottom-24 right-6 w-96 h-[500px] rounded-lg shadow-2xl z-40 flex flex-col ${darkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-200'
           }`}>
           {/* Header */}
-          <div className={`p-4 rounded-t-lg flex items-center justify-between ${darkMode ? 'bg-gray-700 border-b border-gray-600' : 'bg-blue-500 border-b border-blue-600'
+          <div className={`p-4 rounded-t-lg flex items-center justify-between ${darkMode ? 'bg-gray-700 border-b border-gray-600' : 'bg-sbu border-b border-sbu-dark'
             }`}>
             <div className="flex items-center space-x-2">
               <FaRobot className="text-white" size={20} />
@@ -512,20 +526,37 @@ How can I assist you today?`,
                 <div
                   className={`max-w-[80%] p-3 rounded-lg ${message.sender === 'user'
                     ? darkMode
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-blue-500 text-white'
+                      ? 'bg-sbu text-white'
+                      : 'bg-sbu text-white'
                     : darkMode
                       ? 'bg-gray-700 text-gray-200'
                       : 'bg-gray-100 text-gray-800'
                     }`}
                 >
                   <div className="whitespace-pre-line text-sm">{message.text}</div>
-                  <div className={`text-xs mt-1 opacity-70 flex items-center justify-between ${message.sender === 'user' ? 'text-blue-100' : darkMode ? 'text-gray-400' : 'text-gray-500'
+                  {message.data?.buildingOptions?.length > 0 && (
+                    <div className="mt-2 max-h-48 overflow-y-auto flex flex-wrap gap-1.5">
+                      {message.data.buildingOptions.map((building) => (
+                        <button
+                          key={building.key}
+                          onClick={() => handleBuildingSelect(building)}
+                          disabled={isTyping}
+                          className={`text-xs px-2 py-1 rounded-full border transition-colors disabled:opacity-50 ${darkMode
+                            ? 'border-gray-500 bg-gray-800 text-gray-200 hover:bg-sbu hover:border-sbu'
+                            : 'border-gray-300 bg-white text-gray-700 hover:bg-sbu hover:text-white hover:border-sbu'
+                            }`}
+                        >
+                          {building.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className={`text-xs mt-1 opacity-70 flex items-center justify-between ${message.sender === 'user' ? 'text-red-100' : darkMode ? 'text-gray-400' : 'text-gray-500'
                     }`}>
                     <span>{message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     {message.isAI && message.sender === 'bot' && (
-                      <span className="text-xs bg-gradient-to-r from-purple-500 to-blue-500 text-white px-2 py-0.5 rounded-full ml-2">
-                        ✨ AI
+                      <span className="text-[10px] uppercase tracking-wider ml-2">
+                        AI
                       </span>
                     )}
                   </div>
@@ -559,7 +590,7 @@ How can I assist you today?`,
                 onChange={(e) => setInputMessage(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Type your message..."
-                className={`flex-1 p-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${darkMode
+                className={`flex-1 p-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-sbu/40 ${darkMode
                   ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
                   : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
                   }`}
@@ -569,8 +600,8 @@ How can I assist you today?`,
                 disabled={!inputMessage.trim()}
                 className={`p-2 rounded-lg transition-colors ${inputMessage.trim()
                   ? darkMode
-                    ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                    : 'bg-blue-500 hover:bg-blue-600 text-white'
+                    ? 'bg-sbu hover:bg-sbu-dark text-white'
+                    : 'bg-sbu hover:bg-sbu-dark text-white'
                   : darkMode
                     ? 'bg-gray-600 text-gray-400 cursor-not-allowed'
                     : 'bg-gray-300 text-gray-500 cursor-not-allowed'

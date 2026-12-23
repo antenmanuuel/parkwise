@@ -215,16 +215,13 @@ router.post('/chat', verifyToken, async (req, res) => {
         // Handle specific building parking requests
         const targetBuilding = buildingsService.extractBuildingFromMessage(message);
         if (!targetBuilding) {
-          response = `I'd be happy to help you find parking near a specific building! Could you tell me which building you're visiting? For example:
-
-• Library
-• Student Union
-• Computer Science Building
-• Engineering Building
-• Recreation Center
-• Hospital
-
-Just say something like "I need parking near the library" and I'll find the closest available spots!`;
+          response = `Which building are you heading to? Pick one below (or type its name) and I'll find the closest parking lots.`;
+          // The client renders these as selectable buttons
+          data = {
+            buildingOptions: buildingsService.getAllBuildings()
+              .map(({ key, name }) => ({ key, name }))
+              .sort((a, b) => a.name.localeCompare(b.name))
+          };
           break;
         }
 

@@ -1,16 +1,42 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UserService, AuthService, PermitService, CarService, PaymentMethodService } from '../utils/api';
-import { FaCreditCard, FaTrash, FaStar, FaPlus } from 'react-icons/fa';
 import { Elements } from '@stripe/react-stripe-js';
 import { loadStripe } from '@stripe/stripe-js';
 import StripeCardElement from '../components/StripeCardElement';
+import { getTheme } from '../utils/theme';
 
 // Load Stripe
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
 
+const dashboardPath = (userType) => {
+    if (userType === 'admin') return '/admin-dashboard';
+    if (userType === 'faculty') return '/faculty-dashboard';
+    return '/dashboard';
+};
+
+const capitalize = (value) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : '');
+
+// Login activity stores the raw user-agent ("Mozilla/5.0 (Macintosh…) … - Standard session (24 hours)");
+// show it as "Chrome on macOS · Standard session (24 hours)"
+const describeActivityDetails = (details) => {
+    if (!/Mozilla\//.test(details)) return details;
+    const [userAgent, ...rest] = details.split(' - ');
+    const browser = /Edg\//.test(userAgent) ? 'Edge'
+        : /Firefox\//.test(userAgent) ? 'Firefox'
+            : /Chrome\//.test(userAgent) ? 'Chrome'
+                : /Safari\//.test(userAgent) ? 'Safari' : 'A browser';
+    const os = /iPhone|iPad/.test(userAgent) ? 'iOS'
+        : /Android/.test(userAgent) ? 'Android'
+            : /Mac OS X/.test(userAgent) ? 'macOS'
+                : /Windows/.test(userAgent) ? 'Windows'
+                    : /Linux/.test(userAgent) ? 'Linux' : 'an unknown device';
+    return [`${browser} on ${os}`, ...rest].join(' · ');
+};
+
 const Profile = ({ darkMode }) => {
     const navigate = useNavigate();
+    const t = getTheme(darkMode);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [profileData, setProfileData] = useState({
@@ -83,6 +109,7 @@ const Profile = ({ darkMode }) => {
                 console.error('Error fetching profile:', err);
                 setError('An unexpected error occurred');
             } finally {
+                setLoadingCars(false);
                 setLoading(false);
             }
         };
@@ -103,7 +130,7 @@ const Profile = ({ darkMode }) => {
                 const result = await UserService.getActivityHistory();
 
                 if (result.success) {
-                    setActivityHistory(result.data);
+                    setActivityHistory(Array.isArray(result.data) ? result.data : []);
                 } else {
                     setActivityError(result.error || 'Failed to load activity history');
                 }
@@ -154,7 +181,8 @@ const Profile = ({ darkMode }) => {
     }, [profileData.user]);
 
     // Handle phone number update
-    const handlePhoneUpdate = async () => {
+    const handlePhoneUpdate = async (event) => {
+        event?.preventDefault();
         try {
             setPhoneUpdateLoading(true);
             setPhoneUpdateError('');
@@ -190,19 +218,23 @@ const Profile = ({ darkMode }) => {
         }
     };
 
+    const flashPaymentSuccess = (message) => {
+        setPaymentActionSuccess(message);
+        // Clear success message after 3 seconds
+        setTimeout(() => {
+            setPaymentActionSuccess('');
+        }, 3000);
+    };
+
     // Handle deleting a payment method
     const handleDeletePaymentMethod = async (methodId) => {
         try {
+            setPaymentMethodsError('');
             const response = await PaymentMethodService.deletePaymentMethod(methodId);
             if (response.success) {
                 // Remove the deleted method from the state
-                setSavedPaymentMethods(savedPaymentMethods.filter(pm => pm.id !== methodId));
-                setPaymentActionSuccess('Payment method deleted successfully');
-
-                // Clear success message after 3 seconds
-                setTimeout(() => {
-                    setPaymentActionSuccess('');
-                }, 3000);
+                setSavedPaymentMethods(prev => prev.filter(pm => pm.id !== methodId));
+                flashPaymentSuccess('Payment method deleted successfully');
             } else {
                 setPaymentMethodsError('Failed to delete payment method');
             }
@@ -215,20 +247,15 @@ const Profile = ({ darkMode }) => {
     // Handle setting a payment method as default
     const handleSetDefaultPaymentMethod = async (methodId) => {
         try {
+            setPaymentMethodsError('');
             const response = await PaymentMethodService.setDefaultPaymentMethod(methodId);
             if (response.success) {
                 // Update the saved payment methods to reflect the new default
-                const updatedMethods = savedPaymentMethods.map(pm => ({
+                setSavedPaymentMethods(prev => prev.map(pm => ({
                     ...pm,
                     isDefault: pm.id === methodId
-                }));
-                setSavedPaymentMethods(updatedMethods);
-                setPaymentActionSuccess('Default payment method updated');
-
-                // Clear success message after 3 seconds
-                setTimeout(() => {
-                    setPaymentActionSuccess('');
-                }, 3000);
+                })));
+                flashPaymentSuccess('Default payment method updated');
             } else {
                 setPaymentMethodsError('Failed to set default payment method');
             }
@@ -238,10 +265,10 @@ const Profile = ({ darkMode }) => {
         }
     };
 
-    // Handle adding a new payment method
-    const handlePaymentMethodCreated = async (paymentMethod, saveCard) => {
+    // Handle adding a new payment method (always saved, since this is the payment methods section)
+    const handlePaymentMethodCreated = async (paymentMethod) => {
         try {
-            // Always save the payment method as we're in the payment methods section
+            setPaymentMethodsError('');
             const response = await PaymentMethodService.savePaymentMethod(
                 paymentMethod.id,
                 savedPaymentMethods.length === 0 // Make it default if it's the first one
@@ -252,13 +279,8 @@ const Profile = ({ darkMode }) => {
                 const pmResponse = await PaymentMethodService.getSavedPaymentMethods();
                 if (pmResponse.success) {
                     setSavedPaymentMethods(pmResponse.paymentMethods || []);
-                    setPaymentActionSuccess('Payment method added successfully');
                     setShowAddCardForm(false);
-
-                    // Clear success message after 3 seconds
-                    setTimeout(() => {
-                        setPaymentActionSuccess('');
-                    }, 3000);
+                    flashPaymentSuccess('Payment method added successfully');
                 }
             } else {
                 setPaymentMethodsError('Failed to save payment method');
@@ -269,10 +291,18 @@ const Profile = ({ darkMode }) => {
         }
     };
 
+    const startEditingPhone = () => {
+        setPhoneNumber(profileData.user?.phone || '');
+        setPhoneUpdateError('');
+        setPhoneUpdateSuccess(false);
+        setEditingPhone(true);
+    };
+
     // Handle canceling phone editing
     const cancelEditingPhone = () => {
         setEditingPhone(false);
         setPhoneUpdateError('');
+        setPhoneNumber(profileData.user?.phone || '');
     };
 
     // Check if user is admin
@@ -282,6 +312,7 @@ const Profile = ({ darkMode }) => {
     // Format activity date
     const formatActivityDate = (dateString) => {
         const date = new Date(dateString);
+        if (isNaN(date.getTime())) return '';
         const now = new Date();
 
         // If today, show time
@@ -305,426 +336,316 @@ const Profile = ({ darkMode }) => {
         const date = new Date(dateString);
         if (isNaN(date.getTime())) return dateString;
 
-        return new Date(dateString).toLocaleDateString('en-US', {
+        return date.toLocaleDateString('en-US', {
             year: 'numeric',
-            month: '2-digit',
-            day: '2-digit'
+            month: 'short',
+            day: 'numeric'
         });
     };
 
-    if (loading) {
-        return (
-            <div className={`flex-1 flex items-center justify-center ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
-                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-red-600"></div>
+    const roleLabel = isAdmin
+        ? 'Administrator'
+        : capitalize(user?.userType) || 'User';
+
+    const sectionHeader = (title, actions) => (
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className={`text-lg font-semibold ${t.heading}`}>{title}</h2>
+            {actions && <div className="flex items-baseline gap-4">{actions}</div>}
+        </div>
+    );
+
+    const sectionState = (isLoading, sectionError, emptyText, isEmpty) => {
+        if (isLoading) return <p className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${t.muted}`}>Loading…</p>;
+        if (sectionError) return <p className={`rounded-md border px-4 py-4 text-sm text-red-600 ${t.border} ${t.surface}`} role="alert">{sectionError}</p>;
+        if (isEmpty) return <p className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${t.muted}`}>{emptyText}</p>;
+        return null;
+    };
+
+    // One label/value row of the account details list
+    const detailRow = (label, value, action) => (
+        <div key={label} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-4">
+            <dt className={`text-sm sm:w-40 sm:shrink-0 ${t.muted}`}>{label}</dt>
+            <dd className={`min-w-0 flex-1 break-words text-sm ${t.heading}`}>{value}</dd>
+            {action && <dd className="shrink-0">{action}</dd>}
+        </div>
+    );
+
+    const phoneValue = editingPhone ? (
+        <form onSubmit={handlePhoneUpdate} className="space-y-2">
+            <label htmlFor="profile-phone" className="sr-only">Phone number</label>
+            <input
+                id="profile-phone"
+                type="tel"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                className={`${t.input} sm:max-w-xs`}
+                placeholder="(123) 456-7890"
+                aria-invalid={phoneUpdateError ? 'true' : undefined}
+                aria-describedby={phoneUpdateError ? 'profile-phone-error' : undefined}
+                autoFocus
+            />
+            {phoneUpdateError && (
+                <p id="profile-phone-error" className="text-sm text-red-600" role="alert">{phoneUpdateError}</p>
+            )}
+            <div className="flex gap-2">
+                <button type="submit" disabled={phoneUpdateLoading} className={t.btn.primary}>
+                    {phoneUpdateLoading ? 'Saving…' : 'Save'}
+                </button>
+                <button type="button" onClick={cancelEditingPhone} className={t.btn.secondary}>
+                    Cancel
+                </button>
             </div>
-        );
-    }
+        </form>
+    ) : (
+        <>
+            {user?.phone || <span className={t.muted}>Not provided</span>}
+            {phoneUpdateSuccess && (
+                <span className={`ml-2 text-xs ${t.muted}`} role="status">Saved</span>
+            )}
+        </>
+    );
+
+    const accountRows = user ? [
+        ['Email', user.email || <span className={t.muted}>Not provided</span>],
+        isAdmin
+            ? ['Role', adminStats?.role || 'Administrator']
+            : [user.idLabel || (user.userType === 'visitor' ? 'Visitor ID' : 'SBU ID'), user.sbuId || <span className={t.muted}>Not provided</span>],
+        typeof user.isApproved === 'boolean' && ['Account status', <span className={t.pill}>{user.isApproved ? 'Approved' : 'Pending approval'}</span>],
+        user.createdAt && ['Member since', formatDate(user.createdAt)],
+    ].filter(Boolean) : [];
 
     return (
-        <div className={`flex-1 ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-                <h1 className="text-3xl font-bold mb-6">My Profile</h1>
+        <div className={`min-h-screen ${t.page}`}>
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+                <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                    <div className="min-w-0">
+                        <button
+                            type="button"
+                            onClick={() => navigate(dashboardPath(user?.userType))}
+                            className={`mb-2 text-sm hover:underline ${t.muted}`}
+                        >
+                            ← Dashboard
+                        </button>
+                        <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>Profile</h1>
+                        <p className={`mt-1 ${t.body}`}>
+                            {isAdmin
+                                ? 'Your account details and recent activity.'
+                                : 'Your account details, permits, vehicles, and payment methods.'}
+                        </p>
+                    </div>
+                    <button type="button" className={t.btn.secondary} onClick={() => navigate('/notifications')}>
+                        Notifications
+                    </button>
+                </header>
 
                 {error && (
-                    <div className={`mb-6 p-4 rounded-md ${darkMode ? 'bg-red-900/50 text-red-200' : 'bg-red-100 text-red-800'}`}>
+                    <p className={`mb-6 rounded-md border px-4 py-3 text-sm text-red-600 ${t.border} ${t.surface}`} role="alert">
                         {error}
-                    </div>
+                    </p>
                 )}
 
-                {/* User Information Card */}
-                <div className={`rounded-lg shadow-md overflow-hidden mb-8 ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                    <div className={`p-6 ${darkMode ? 'border-b border-gray-700' : 'border-b'}`}>
-                        <div className="flex items-start gap-6">
-                            <div className={`flex-shrink-0 size-24 rounded-full flex items-center justify-center ${isAdmin ? 'bg-red-600' : 'bg-blue-600'} text-white text-4xl font-semibold`}>
-                                {user?.firstName?.charAt(0) || 'U'}
-                            </div>
-                            <div className="flex-1">
-                                <h2 className="text-2xl font-bold">{user?.firstName ? `${user.firstName} ${user.lastName}` : 'User Name'}</h2>
-                                <p className={`text-lg ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                                    {isAdmin ? 'Administrator' : user?.userType === 'student' ? 'Student' : user?.userType || 'User'}
-                                </p>
-                                <div className={`mt-4 pt-4 border-t ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-                                    <dl className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2 mt-2">
-                                        <div className="sm:col-span-1">
-                                            <dt className={`text-sm font-medium ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Email Address</dt>
-                                            <dd className="mt-1 text-sm">{user?.email || 'email@example.com'}</dd>
-                                        </div>
-
-                                        <div className="sm:col-span-1">
-                                            <div className="flex justify-between items-center">
-                                                <dt className={`text-sm font-medium ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Phone Number</dt>
-                                            </div>
-
-                                            {editingPhone ? (
-                                                <div className="mt-1">
-                                                    <div className="flex items-center">
-                                                        <input
-                                                            type="text"
-                                                            value={phoneNumber}
-                                                            onChange={(e) => setPhoneNumber(e.target.value)}
-                                                            className={`block w-full rounded-md px-3 py-1.5 text-sm ${darkMode
-                                                                ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400 focus:border-blue-500 focus:ring-blue-500'
-                                                                : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:ring-blue-500'
-                                                                } border`}
-                                                            placeholder="(123) 456-7890"
-                                                        />
-                                                        <button
-                                                            onClick={handlePhoneUpdate}
-                                                            disabled={phoneUpdateLoading}
-                                                            className="ml-2 inline-flex items-center px-2.5 py-1.5 border border-transparent text-xs font-medium rounded text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                                                        >
-                                                            {phoneUpdateLoading ? 'Saving...' : 'Save'}
-                                                        </button>
-                                                        <button
-                                                            onClick={cancelEditingPhone}
-                                                            className="ml-2 inline-flex items-center px-2.5 py-1.5 border border-gray-300 text-xs font-medium rounded text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                                                        >
-                                                            Cancel
-                                                        </button>
-                                                    </div>
-                                                    {phoneUpdateError && (
-                                                        <p className="mt-1 text-xs text-red-500">{phoneUpdateError}</p>
-                                                    )}
-                                                </div>
-                                            ) : (
-                                                <dd className="mt-1 text-sm">
-                                                    {user?.phone || 'Not provided'}
-                                                    {phoneUpdateSuccess && (
-                                                        <span className="ml-2 text-xs text-green-500">Updated successfully!</span>
-                                                    )}
-                                                </dd>
-                                            )}
-                                        </div>
-                                        {isAdmin ? (
-                                            <div className="sm:col-span-1">
-                                                <dt className={`text-sm font-medium ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Role</dt>
-                                                <dd className="mt-1 text-sm">{adminStats?.role || 'System Administrator'}</dd>
-                                            </div>
-                                        ) : (
-                                            <div className="sm:col-span-1">
-                                                <dt className={`text-sm font-medium ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{user?.userType === 'visitor' ? 'Visitor ID' : 'SBU ID'}</dt>
-                                                <dd className="mt-1 text-sm">{user?.sbuId || '123456789'}</dd>
-                                            </div>
+                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-8 items-start">
+                    <div className="min-w-0 space-y-8">
+                        {/* Account details */}
+                        <section>
+                            {sectionHeader('Account')}
+                            {sectionState(loading, null, 'Profile details are unavailable.', !user) || (
+                                <div className={`rounded-md border ${t.border} ${t.surface}`}>
+                                    <div className={`flex flex-wrap items-baseline justify-between gap-2 border-b px-4 py-3 ${t.border}`}>
+                                        <p className={`text-base font-semibold ${t.heading}`}>
+                                            {[user.firstName, user.lastName].filter(Boolean).join(' ') || 'Your account'}
+                                        </p>
+                                        <span className={t.pill}>{roleLabel}</span>
+                                    </div>
+                                    <dl className={`divide-y ${t.divide}`}>
+                                        {detailRow(accountRows[0][0], accountRows[0][1])}
+                                        {detailRow(
+                                            'Phone',
+                                            phoneValue,
+                                            !editingPhone && (
+                                                <button type="button" className={t.action} onClick={startEditingPhone}>
+                                                    {user.phone ? 'Edit' : 'Add'}
+                                                </button>
+                                            )
                                         )}
-                                        <div className="sm:col-span-1">
-                                            <dt className={`text-sm font-medium ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Account Status</dt>
-                                            <dd className="mt-1 text-sm">
-                                                <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                                                    Active
-                                                </span>
-                                            </dd>
-                                        </div>
+                                        {accountRows.slice(1).map(([label, value]) => detailRow(label, value))}
                                     </dl>
                                 </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                            )}
+                        </section>
 
-                {/* Admin stats section - only show for admins */}
-                {isAdmin && adminStats ? (
-                    <>
-                        <h2 className="text-xl font-bold mb-4">Administration Information</h2>
-                        <div className={`rounded-lg shadow-md overflow-hidden mb-8 ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                            <div className="p-6">
-                                <h3 className="text-lg font-bold mb-4">Administration Statistics</h3>
-                                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                                    <div className={`rounded-lg p-4 ${darkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Total Users Managed</p>
-                                        <p className="text-xl font-bold">{adminStats.totalUsersManaged}</p>
-                                    </div>
-                                    <div className={`rounded-lg p-4 ${darkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Total Permits Managed</p>
-                                        <p className="text-xl font-bold">{adminStats.totalPermitsManaged}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </>
-                ) : (
-                    <>
-                        {/* Permits Section - only show for non-admins */}
-                        <h2 className="text-xl font-bold mb-4">My Parking Permits</h2>
-                        {permits.length > 0 ? (
-                            <div className={`rounded-lg shadow-md overflow-hidden mb-8 ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                                {permits.map((permit) => (
-                                    <div key={permit._id || permit.id} className="p-6">
-                                        <div className="flex items-start justify-between flex-wrap gap-4">
-                                            <div>
-                                                <div className="flex items-center gap-2">
-                                                    <h3 className="text-lg font-bold">{permit.permitName || 'Commuter Core Permit'}</h3>
-                                                    <span className={`px-2 py-1 text-xs font-semibold rounded-full ${(permit.status === 'active' || permit.status === 'Active')
-                                                        ? darkMode
-                                                            ? 'bg-green-900 text-green-300'
-                                                            : 'bg-green-100 text-green-800'
-                                                        : darkMode
-                                                            ? 'bg-yellow-900 text-yellow-300'
-                                                            : 'bg-yellow-100 text-yellow-800'
-                                                        }`}>
-                                                        {permit.status.charAt(0).toUpperCase() + permit.status.slice(1)}
-                                                    </span>
-                                                </div>
-                                                <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                    Permit ID: {permit.permitNumber || permit.id}
-                                                </p>
-                                                <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                    Valid from {formatDate(permit.startDate)} to {formatDate(permit.endDate)}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                        {isAdmin ? (
+                            <section>
+                                {sectionHeader('Administration')}
+                                <dl className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                                    {detailRow('Total users', <span className="tabular-nums">{adminStats?.totalUsersManaged ?? 0}</span>)}
+                                    {detailRow('Total permits', <span className="tabular-nums">{adminStats?.totalPermitsManaged ?? 0}</span>)}
+                                    {adminStats?.lastLogin && detailRow('Last login', adminStats.lastLogin)}
+                                </dl>
+                            </section>
                         ) : (
-                            <div className={`rounded-lg shadow-md p-6 ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                                <p>You don't have any active parking permits.</p>
-                                <button
-                                    onClick={() => navigate('/find-parking')}
-                                    className="mt-4 px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700"
-                                >
-                                    Find and Purchase Permit
-                                </button>
-                            </div>
-                        )}
-                    </>
-                )}
-
-                {/* My Vehicles Section */}
-                {!isAdmin && (
-                    <>
-                        <h2 className="text-xl font-bold mb-4">My Vehicles</h2>
-                        {loadingCars ? (
-                            <div className={`rounded-lg shadow-md p-6 ${darkMode ? 'bg-gray-800' : 'bg-white'} mb-8`}>
-                                <div className="flex items-center justify-center">
-                                    <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-red-600 mr-2"></div>
-                                    <p className={`${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Loading vehicles...</p>
-                                </div>
-                            </div>
-                        ) : userCars && userCars.length > 0 ? (
-                            <div className={`rounded-lg shadow-md overflow-hidden mb-8 ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                                <div className="p-4">
-                                    <h3 className={`text-lg font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>Registered Vehicles</h3>
-                                </div>
-                                {userCars.map(car => (
-                                    <div key={car._id || car.id} className="border-t p-4 flex justify-between items-center">
-                                        <div className="flex items-center">
-                                            <div className={`p-2 rounded-full ${darkMode ? 'bg-gray-700' : 'bg-gray-100'} mr-4`}>
-                                                <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 ${darkMode ? 'text-red-400' : 'text-red-600'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 4H5a2 2 0 00-2 2v12a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zM8 11l4-4 4 4m0 4l-4 4-4-4" />
-                                                </svg>
+                            !loading && (
+                                <>
+                                    {/* Permits */}
+                                    <section>
+                                        {sectionHeader('Active permits')}
+                                        {permits.length > 0 ? (
+                                            <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                                                {permits.map((permit) => (
+                                                    <li key={permit._id || permit.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                                                        <span className="min-w-0">
+                                                            <span className={`block text-sm font-medium ${t.heading}`}>
+                                                                {permit.permitName || permit.permitType || 'Parking permit'}
+                                                            </span>
+                                                            <span className={`block text-xs ${t.muted}`}>
+                                                                {[
+                                                                    (permit.permitNumber || permit.id) && `#${permit.permitNumber || permit.id}`,
+                                                                    (permit.startDate || permit.endDate) && `${formatDate(permit.startDate)} – ${formatDate(permit.endDate)}`,
+                                                                ].filter(Boolean).join(' · ')}
+                                                            </span>
+                                                        </span>
+                                                        {permit.status && <span className={`${t.pill} shrink-0`}>{permit.status}</span>}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        ) : (
+                                            <div className={`flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-4 ${t.border} ${t.surface}`}>
+                                                <p className={`text-sm ${t.muted}`}>You don't have an active parking permit.</p>
+                                                <button type="button" className={t.link} onClick={() => navigate('/find-parking')}>
+                                                    Find parking
+                                                </button>
                                             </div>
-                                            <div>
-                                                <h4 className="font-medium">{car.make} {car.model} {car.year && `(${car.year})`}</h4>
-                                                <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                                    {car.color} {car.bodyType}
-                                                </p>
-                                                <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                                    {car.plateNumber} • {car.stateProv}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <div className={`rounded-lg shadow-md p-6 ${darkMode ? 'bg-gray-800' : 'bg-white'} mb-8`}>
-                                <p>You don't have any registered vehicles.</p>
-                            </div>
-                        )}
-                    </>
-                )}
+                                        )}
+                                    </section>
 
-                {/* Payment Methods Section */}
-                {!isAdmin && (
-                    <>
-                        <h2 className="text-xl font-bold mb-4">Payment Methods</h2>
-                        <div className={`rounded-lg shadow-md overflow-hidden mb-8 ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                            <div className="p-6">
-                                {paymentActionSuccess && (
-                                    <div className={`mb-4 p-3 rounded-md ${darkMode ? 'bg-green-900/50 text-green-200' : 'bg-green-100 text-green-800'}`}>
-                                        {paymentActionSuccess}
-                                    </div>
-                                )}
+                                    {/* Vehicles */}
+                                    <section>
+                                        {sectionHeader('Vehicles')}
+                                        {sectionState(loadingCars, null, "You don't have any registered vehicles.", !userCars || userCars.length === 0) || (
+                                            <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                                                {userCars.map(car => (
+                                                    <li key={car._id || car.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+                                                        <span className="min-w-0">
+                                                            <span className={`block text-sm font-medium ${t.heading}`}>
+                                                                {[car.year, car.make, car.model].filter(Boolean).join(' ')}
+                                                            </span>
+                                                            <span className={`block text-xs ${t.muted}`}>
+                                                                {[car.color, car.bodyType].filter(Boolean).join(' ')}
+                                                            </span>
+                                                        </span>
+                                                        <span className={`shrink-0 rounded border px-2 py-0.5 font-mono text-xs ${t.border} ${t.heading}`}>
+                                                            {[car.plateNumber, car.stateProv].filter(Boolean).join(' · ')}
+                                                        </span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </section>
 
-                                {paymentMethodsError && (
-                                    <div className={`mb-4 p-3 rounded-md ${darkMode ? 'bg-red-900/50 text-red-200' : 'bg-red-100 text-red-800'}`}>
-                                        {paymentMethodsError}
-                                    </div>
-                                )}
+                                    {/* Payment methods */}
+                                    <section>
+                                        {sectionHeader('Payment methods', !showAddCardForm && !loadingPaymentMethods && (
+                                            <button type="button" className={t.link} onClick={() => setShowAddCardForm(true)}>
+                                                Add card
+                                            </button>
+                                        ))}
 
-                                <div className="flex justify-between items-center mb-4">
-                                    <h3 className="text-lg font-medium">Saved Payment Methods</h3>
-                                    {!showAddCardForm && (
-                                        <button
-                                            onClick={() => setShowAddCardForm(true)}
-                                            className={`flex items-center gap-1 px-3 py-1.5 rounded-md text-sm font-medium ${darkMode
-                                                ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                                                : 'bg-blue-100 hover:bg-blue-200 text-blue-800'
-                                                }`}
-                                        >
-                                            <FaPlus size={14} />
-                                            Add Payment Method
-                                        </button>
-                                    )}
-                                </div>
+                                        {paymentActionSuccess && (
+                                            <p className={`mb-3 rounded-md border border-l-4 border-l-sbu px-4 py-2.5 text-sm ${t.border} ${t.surface} ${t.heading}`} role="status">
+                                                {paymentActionSuccess}
+                                            </p>
+                                        )}
+                                        {paymentMethodsError && (
+                                            <p className="mb-3 text-sm text-red-600" role="alert">{paymentMethodsError}</p>
+                                        )}
 
-                                {loadingPaymentMethods ? (
-                                    <div className="flex items-center justify-center py-6">
-                                        <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-red-600 mr-2"></div>
-                                        <p className={`${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Loading payment methods...</p>
-                                    </div>
-                                ) : showAddCardForm ? (
-                                    <div className="mb-6">
-                                        <h4 className="font-medium mb-3">Add New Payment Method</h4>
-                                        <Elements stripe={stripePromise}>
-                                            <StripeCardElement
-                                                darkMode={darkMode}
-                                                onPaymentMethodCreated={handlePaymentMethodCreated}
-                                                buttonText="Save Card"
-                                            />
-                                        </Elements>
-                                        <button
-                                            onClick={() => setShowAddCardForm(false)}
-                                            className={`mt-3 px-3 py-1.5 rounded-md text-sm font-medium ${darkMode
-                                                ? 'bg-gray-700 hover:bg-gray-600 text-white'
-                                                : 'bg-gray-100 hover:bg-gray-200 text-gray-800'
-                                                }`}
-                                        >
-                                            Cancel
-                                        </button>
-                                    </div>
-                                ) : savedPaymentMethods.length > 0 ? (
-                                    <div className="space-y-3">
-                                        {savedPaymentMethods.map(method => (
-                                            <div
-                                                key={method.id}
-                                                className={`flex items-center justify-between p-3 rounded-lg ${darkMode
-                                                    ? 'bg-gray-700 hover:bg-gray-600'
-                                                    : 'bg-gray-50 hover:bg-gray-100'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <FaCreditCard size={24} className={`${darkMode ? 'text-blue-400' : 'text-blue-600'}`} />
-                                                    <div>
-                                                        <p className="font-medium">
-                                                            {method.brand.charAt(0).toUpperCase() + method.brand.slice(1)} ending in {method.last4}
-                                                            {method.isDefault && (
-                                                                <span className={`ml-2 px-2 py-0.5 text-xs rounded-full ${darkMode
-                                                                    ? 'bg-green-900 text-green-300'
-                                                                    : 'bg-green-100 text-green-800'
-                                                                    }`}>
-                                                                    Default
-                                                                </span>
-                                                            )}
-                                                        </p>
-                                                        <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                            Expires {method.exp_month}/{method.exp_year}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center gap-2">
-                                                    {!method.isDefault && (
-                                                        <button
-                                                            onClick={() => handleSetDefaultPaymentMethod(method.id)}
-                                                            className={`p-2 rounded-full ${darkMode
-                                                                ? 'hover:bg-gray-500 text-gray-300'
-                                                                : 'hover:bg-gray-200 text-gray-600'
-                                                                }`}
-                                                            title="Set as default"
-                                                        >
-                                                            <FaStar size={16} />
-                                                        </button>
-                                                    )}
-                                                    <button
-                                                        onClick={() => handleDeletePaymentMethod(method.id)}
-                                                        className={`p-2 rounded-full ${darkMode
-                                                            ? 'hover:bg-red-900 text-gray-300'
-                                                            : 'hover:bg-red-100 text-gray-600'
-                                                            }`}
-                                                        title="Delete payment method"
-                                                    >
-                                                        <FaTrash size={16} />
+                                        {loadingPaymentMethods ? (
+                                            sectionState(true)
+                                        ) : showAddCardForm ? (
+                                            <div className={`rounded-md border px-4 py-4 ${t.border} ${t.surface}`}>
+                                                <div className="mb-3 flex items-baseline justify-between gap-3">
+                                                    <h3 className={`text-sm font-semibold ${t.heading}`}>Add a card</h3>
+                                                    <button type="button" className={t.action} onClick={() => setShowAddCardForm(false)}>
+                                                        Cancel
                                                     </button>
                                                 </div>
+                                                <Elements stripe={stripePromise}>
+                                                    <StripeCardElement
+                                                        darkMode={darkMode}
+                                                        onPaymentMethodCreated={handlePaymentMethodCreated}
+                                                        buttonText="Save card"
+                                                    />
+                                                </Elements>
                                             </div>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <div className={`p-6 text-center rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
-                                        <p className="mb-3">You don't have any saved payment methods.</p>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                            Adding a payment method makes it faster to pay for citations and parking reservations.
-                                        </p>
-                                        {!showAddCardForm && (
-                                            <button
-                                                onClick={() => setShowAddCardForm(true)}
-                                                className={`mt-4 px-4 py-2 rounded-md font-medium ${darkMode
-                                                    ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                                                    : 'bg-blue-600 hover:bg-blue-700 text-white'
-                                                    }`}
-                                            >
-                                                Add Payment Method
-                                            </button>
+                                        ) : savedPaymentMethods.length > 0 ? (
+                                            <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                                                {savedPaymentMethods.map(method => {
+                                                    const cardName = `${capitalize(method.brand) || 'Card'} ending in ${method.last4}`;
+                                                    return (
+                                                        <li key={method.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+                                                            <span className="min-w-0">
+                                                                <span className={`flex flex-wrap items-center gap-2 text-sm font-medium ${t.heading}`}>
+                                                                    {cardName}
+                                                                    {method.isDefault && <span className={t.pill}>Default</span>}
+                                                                </span>
+                                                                <span className={`block text-xs ${t.muted}`}>
+                                                                    Expires {method.exp_month}/{method.exp_year}
+                                                                </span>
+                                                            </span>
+                                                            <span className="flex items-center gap-4">
+                                                                {!method.isDefault && (
+                                                                    <button
+                                                                        type="button"
+                                                                        className={t.action}
+                                                                        onClick={() => handleSetDefaultPaymentMethod(method.id)}
+                                                                        aria-label={`Make ${cardName} the default`}
+                                                                    >
+                                                                        Make default
+                                                                    </button>
+                                                                )}
+                                                                <button
+                                                                    type="button"
+                                                                    className={t.dangerLink}
+                                                                    onClick={() => handleDeletePaymentMethod(method.id)}
+                                                                    aria-label={`Remove ${cardName}`}
+                                                                >
+                                                                    Remove
+                                                                </button>
+                                                            </span>
+                                                        </li>
+                                                    );
+                                                })}
+                                            </ul>
+                                        ) : (
+                                            <p className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${t.muted}`}>
+                                                No saved cards. Saving one makes it faster to pay for citations and reservations.
+                                            </p>
                                         )}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </>
-                )}
+                                    </section>
+                                </>
+                            )
+                        )}
+                    </div>
 
-                {/* Notifications Section */}
-                <div className="flex justify-end mb-6">
-                    <button
-                        onClick={() => navigate('/notifications')}
-                        className={`px-4 py-2 rounded-md text-sm font-medium ${darkMode
-                            ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                            : 'bg-blue-600 hover:bg-blue-700 text-white'
-                            }`}
-                    >
-                        View All Notifications
-                    </button>
-                </div>
-
-                {/* Account Activity */}
-                <h2 className="text-xl font-bold mb-4">Recent Account Activity</h2>
-                <div className={`rounded-lg shadow-md overflow-hidden ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                    {activityLoading ? (
-                        <div className="p-6 text-center">
-                            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-red-600 mx-auto"></div>
-                            <p className={`mt-2 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Loading activity history...</p>
-                        </div>
-                    ) : activityError ? (
-                        <div className="p-6 text-center">
-                            <p className="text-red-500">{activityError}</p>
-                        </div>
-                    ) : activityHistory.length === 0 ? (
-                        <div className="p-6 text-center">
-                            <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>No activity history found.</p>
-                        </div>
-                    ) : (
-                        <ul>
-                            {activityHistory.map((activity, index) => (
-                                <li
-                                    key={activity._id}
-                                    className={`px-6 py-4 ${index < activityHistory.length - 1
-                                        ? darkMode ? 'border-b border-gray-700' : 'border-b border-gray-200'
-                                        : ''
-                                        }`}
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="font-medium">{activity.description}</p>
-                                            <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{activity.details}</p>
-                                        </div>
-                                        <span className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                            {formatActivityDate(activity.created_at)}
-                                        </span>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
+                    {/* Recent activity */}
+                    <aside className="min-w-0">
+                        <section>
+                            {sectionHeader('Recent activity')}
+                            {sectionState(activityLoading, activityError, 'No activity yet.', activityHistory.length === 0) || (
+                                <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                                    {activityHistory.map((activity, index) => (
+                                        <li key={activity._id || index} className="px-4 py-3">
+                                            <p className={`text-sm font-medium ${t.heading}`}>{activity.description}</p>
+                                            {activity.details && (
+                                                <p className={`break-words text-xs ${t.body}`}>{describeActivityDetails(activity.details)}</p>
+                                            )}
+                                            <p className={`mt-0.5 text-xs ${t.muted}`}>{formatActivityDate(activity.created_at)}</p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </section>
+                    </aside>
                 </div>
             </div>
         </div>

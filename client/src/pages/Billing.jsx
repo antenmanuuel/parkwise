@@ -1,15 +1,46 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FaArrowLeft, FaSearch, FaFilter, FaFileDownload, FaTimes, FaInfoCircle, FaReceipt, FaExclamationTriangle } from 'react-icons/fa';
+import { FaSearch } from 'react-icons/fa';
 import { UserService } from '../utils/api';
+import { getTheme } from '../utils/theme';
+import Modal from '../components/Modal';
+
+const ITEMS_PER_PAGE = 10;
+
+const TYPE_FILTERS = [
+    { value: 'all', label: 'All' },
+    { value: 'permit', label: 'Permits' },
+    { value: 'metered', label: 'Metered' },
+    { value: 'refund', label: 'Refunds' },
+];
+
+const SORT_OPTIONS = [
+    { value: 'desc', label: 'Newest' },
+    { value: 'asc', label: 'Oldest' },
+];
+
+// Format currency
+const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    }).format(amount);
+};
+
+const isRefundBill = (bill) => bill.type === 'refund' || bill.description.includes('Refund');
 
 const Billing = ({ darkMode, isAuthenticated }) => {
     const navigate = useNavigate();
+    const t = getTheme(darkMode);
 
     // Redirect if not authenticated
-    if (!isAuthenticated) {
-        navigate('/');
-    }
+    useEffect(() => {
+        if (!isAuthenticated) {
+            navigate('/');
+        }
+    }, [isAuthenticated, navigate]);
 
     // State management
     const [searchTerm, setSearchTerm] = useState('');
@@ -23,12 +54,14 @@ const Billing = ({ darkMode, isAuthenticated }) => {
     const [error, setError] = useState(null);
     const [billingHistory, setBillingHistory] = useState([]);
     const [expandedId, setExpandedId] = useState(null);
-    // Pagination states
+    const [downloadingId, setDownloadingId] = useState(null);
+    const [downloadError, setDownloadError] = useState(null);
+    // Pagination state
     const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage, setItemsPerPage] = useState(10);
+    const itemsPerPage = ITEMS_PER_PAGE;
 
-    // Define fetchBillingHistory outside useEffect so it can be called elsewhere
-    const fetchBillingHistory = async () => {
+    // Defined outside useEffect so the Refresh button can call it too
+    const fetchBillingHistory = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
@@ -54,7 +87,7 @@ const Billing = ({ darkMode, isAuthenticated }) => {
 
                     // For reservation items, apply time-based pricing rules
                     if (item.type === 'reservation' && item.rawData) {
-                        const { isMetered, startTime, endTime, hourlyRate, lotName } = item.rawData;
+                        const { isMetered, startTime, endTime, hourlyRate } = item.rawData;
 
                         if (isMetered) {
                             // Calculate adjusted price based on time constraints (7am-7pm on weekdays)
@@ -129,15 +162,16 @@ const Billing = ({ darkMode, isAuthenticated }) => {
                     // Format for display
                     return {
                         id: item._id,
+                        type: item.type,
                         date: new Date(item.date).toISOString().split('T')[0], // Format as YYYY-MM-DD
-                        description: item.description,
+                        description: item.description || '',
                         amount: item.amount,
                         adjustedAmount: processedItem.adjustedAmount,
                         formattedAmount: formatCurrency(processedItem.adjustedAmount !== undefined ?
                             processedItem.adjustedAmount : item.amount),
                         status: item.status,
+                        displayStatus: processedItem.displayStatus,
                         priceInfo: processedItem.priceInfo,
-                        paymentMethod: 'Credit Card', // Default payment method
                         details: `${item.description} - Purchased on ${new Date(item.date).toLocaleDateString()}`,
                         receiptNumber: `REC-${new Date(item.date).getFullYear()}-${item._id?.substr(-4)}`,
                         rawData: item.rawData
@@ -156,12 +190,17 @@ const Billing = ({ darkMode, isAuthenticated }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
     // Fetch billing history from backend on component mount
     useEffect(() => {
         fetchBillingHistory();
-    }, []);
+    }, [fetchBillingHistory]);
+
+    // Go back to the first page whenever the filters change
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, filterType, sortDirection, dateRange]);
 
     // Filter and sort billing history
     const filteredBillingHistory = useMemo(() => {
@@ -171,7 +210,7 @@ const Billing = ({ darkMode, isAuthenticated }) => {
                 const searchLower = searchTerm.toLowerCase();
                 const matchesSearch =
                     bill.description.toLowerCase().includes(searchLower) ||
-                    bill.amount.toString().includes(searchLower) ||
+                    String(bill.amount ?? '').includes(searchLower) ||
                     bill.date.includes(searchLower) ||
                     (bill.status && bill.status.toLowerCase().includes(searchLower));
 
@@ -238,18 +277,19 @@ const Billing = ({ darkMode, isAuthenticated }) => {
         setCurrentPage(newPage);
     };
 
-    // Add function to find related permit switch transactions for grouping
+    // Whether a bill belongs to a permit switch (and so can show related transactions)
+    const hasPermitSwitchRelations = (bill) =>
+        bill.description.includes('Permit Switch') ||
+        (bill.description.includes('Permit') &&
+            billingHistory.some(b => b.description.includes('Refund') &&
+                b.description.includes('Permit Switch')));
+
+    // Find related permit switch transactions for grouping
     const findRelatedPermitSwitchTransactions = (bill) => {
         // Only look for related transactions if this is a permit switch transaction
-        if (!bill.description.includes('Permit Switch') &&
-            !(bill.description.includes('Permit') &&
-                billingHistory.some(b => b.description.includes('Refund') &&
-                    b.description.includes('Permit Switch')))) {
+        if (!hasPermitSwitchRelations(bill)) {
             return [];
         }
-
-        // Check if this is a refund transaction
-        const isRefund = bill.description.includes('Refund');
 
         // For permit switch transactions, find related transactions within a reasonable time frame (48 hours)
         const billDate = new Date(bill.date);
@@ -270,526 +310,364 @@ const Billing = ({ darkMode, isAuthenticated }) => {
         });
     };
 
-    // Format currency
-    const formatCurrency = (amount) => {
-        return new Intl.NumberFormat('en-US', {
-            style: 'currency',
-            currency: 'USD',
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        }).format(amount);
-    };
-
     // View receipt details
     const handleViewReceipt = (bill) => {
+        setDownloadError(null);
         setSelectedBill(bill);
         setShowReceiptModal(true);
     };
 
+    const closeReceiptModal = useCallback(() => setShowReceiptModal(false), []);
+
     // Handle receipt download
     const handleDownloadReceipt = async (bill) => {
+        setDownloadError(null);
+        setDownloadingId(bill.id);
         try {
             const result = await UserService.downloadReceiptPDF(bill.id);
             if (!result.success) {
                 console.error('Error downloading receipt:', result.error);
-                // Here you could add error notification UI if needed
+                setDownloadError(result.error || 'Failed to download receipt');
             }
         } catch (error) {
             console.error('Error downloading receipt:', error);
+            setDownloadError('Failed to download receipt');
+        } finally {
+            setDownloadingId(null);
         }
     };
 
-    return (
-        <div className={`min-h-screen p-6 ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
-            {/* Header with back button */}
-            <div className="flex items-center mb-6">
-                <button
-                    onClick={() => navigate('/dashboard')}
-                    className={`mr-4 flex items-center justify-center p-2 rounded-full 
-                   ${darkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-200'}`}
-                >
-                    <FaArrowLeft className={darkMode ? 'text-white' : 'text-gray-900'} />
-                </button>
-                <h1 className="text-2xl font-bold">Billing History</h1>
-            </div>
+    const resetFilters = () => {
+        setFilterType('all');
+        setDateRange({ start: '', end: '' });
+        setSearchTerm('');
+    };
 
-            {/* Search and filter controls */}
-            <div className={`mb-6 p-4 rounded-lg shadow-sm ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border border-gray-100'}`}>
-                <div className="flex flex-col md:flex-row justify-between mb-6">
-                    <div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3 mb-3 md:mb-0">
+    const segmented = (options, value, onChange, label) => (
+        <div role="group" aria-label={label} className={`inline-flex rounded-md border p-0.5 ${t.border} ${t.surface}`}>
+            {options.map(option => {
+                const selected = value === option.value;
+                return (
+                    <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => onChange(option.value)}
+                        className={`rounded px-3 py-1 text-sm font-medium ${selected
+                            ? (darkMode ? 'bg-gray-100 text-gray-900' : 'bg-gray-900 text-white')
+                            : `${t.body} ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`}`}
+                    >
+                        {option.label}
+                    </button>
+                );
+            })}
+        </div>
+    );
+
+    // Amount, plus the original charge when the displayed amount was adjusted
+    const amountCell = (bill) => (
+        <>
+            <span className={`font-medium tabular-nums ${t.heading}`}>{bill.formattedAmount}</span>
+            {bill.adjustedAmount !== undefined && bill.adjustedAmount !== bill.amount && (
+                <span className={`block text-xs line-through tabular-nums ${t.muted}`}>
+                    {formatCurrency(bill.amount)}
+                </span>
+            )}
+        </>
+    );
+
+    const sectionState = () => {
+        if (loading) return <p className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${t.muted}`}>Loading…</p>;
+        if (error) return <p className={`rounded-md border px-4 py-4 text-sm text-red-600 ${t.border} ${t.surface}`} role="alert">{error}</p>;
+        if (filteredBillingHistory.length === 0) {
+            return (
+                <p className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${t.muted}`}>
+                    {billingHistory.length === 0 ? 'No payments yet.' : 'No billing records match your filters.'}
+                </p>
+            );
+        }
+        return null;
+    };
+
+    const th = `px-4 py-2.5 text-xs font-medium ${t.muted}`;
+    const pageStart = Math.min((currentPage - 1) * itemsPerPage + 1, filteredBillingHistory.length);
+    const pageEnd = Math.min(currentPage * itemsPerPage, filteredBillingHistory.length);
+    const filtersActive = filterType !== 'all' || dateRange.start || dateRange.end || searchTerm;
+
+    return (
+        <div className={`min-h-screen ${t.page}`}>
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+                <button
+                    type="button"
+                    onClick={() => navigate('/dashboard')}
+                    className={`mb-3 text-sm hover:underline ${t.muted}`}
+                >
+                    ← Dashboard
+                </button>
+
+                <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                    <div className="min-w-0">
+                        <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>Billing</h1>
+                        <p className={`mt-1 ${t.body}`}>Payments, refunds, and receipts for your permits and reservations.</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => fetchBillingHistory()}
+                        disabled={loading}
+                        className={t.btn.secondary}
+                    >
+                        Refresh
+                    </button>
+                </header>
+
+                {/* Search and filter controls */}
+                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+                    <div className="relative min-w-0 lg:w-72">
+                        <label htmlFor="billing-search" className="sr-only">Search billing history</label>
+                        <FaSearch className={`pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 ${t.muted}`} aria-hidden="true" />
                         <input
-                            type="text"
-                            placeholder="Search billing history..."
-                            className={`border rounded-lg py-2 px-3 ${darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-900'}`}
+                            id="billing-search"
+                            type="search"
+                            placeholder="Search billing history"
+                            className={`${t.input} pl-9`}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
-                        <select
-                            className={`border rounded-lg py-2 px-3 ${darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-900'}`}
-                            value={filterType}
-                            onChange={(e) => setFilterType(e.target.value)}
-                        >
-                            <option value="all">All Transactions</option>
-                            <option value="permit">Permits Only</option>
-                            <option value="metered">Metered Only</option>
-                            <option value="refund">Refunds Only</option>
-                        </select>
-                        <select
-                            className={`border rounded-lg py-2 px-3 ${darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-900'}`}
-                            value={sortDirection}
-                            onChange={(e) => setSortDirection(e.target.value)}
-                        >
-                            <option value="desc">Newest First</option>
-                            <option value="asc">Oldest First</option>
-                        </select>
-                        <button
-                            onClick={() => setShowFilters(!showFilters)}
-                            className={`flex items-center px-3 py-2 rounded-lg border ${darkMode
-                                ? 'bg-gray-700 border-gray-600 text-white hover:bg-gray-600'
-                                : 'bg-white border-gray-300 text-gray-900 hover:bg-gray-100'}`}
-                        >
-                            <FaFilter className="mr-2" />
-                            {showFilters ? 'Hide Filters' : 'More Filters'}
-                        </button>
                     </div>
-                    <div>
+                    <div className="flex flex-wrap items-center gap-3">
+                        {segmented(TYPE_FILTERS, filterType, setFilterType, 'Transaction type')}
+                        {segmented(SORT_OPTIONS, sortDirection, setSortDirection, 'Sort order')}
                         <button
-                            onClick={() => fetchBillingHistory()}
-                            className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition duration-200"
+                            type="button"
+                            onClick={() => setShowFilters(!showFilters)}
+                            aria-expanded={showFilters}
+                            aria-controls="billing-date-filters"
+                            className={t.action}
                         >
-                            Refresh
+                            {showFilters ? 'Hide date range' : 'Date range'}
                         </button>
+                        {filtersActive && (
+                            <button type="button" onClick={resetFilters} className={t.link}>
+                                Reset filters
+                            </button>
+                        )}
                     </div>
                 </div>
 
-                {/* Expanded Filters */}
+                {/* Date range filters */}
                 {showFilters && (
-                    <div className={`grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 pt-4 
-                        ${darkMode ? 'border-t border-gray-700' : 'border-t border-gray-200'}`}>
-                        {/* Type Filter */}
-                        <div>
-                            <label className={`block mb-2 text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                Type
-                            </label>
-                            <select
-                                value={filterType}
-                                onChange={(e) => setFilterType(e.target.value)}
-                                className={`w-full px-3 py-2 rounded-lg border 
-                         ${darkMode
-                                        ? 'bg-gray-700 text-white border-gray-600'
-                                        : 'bg-white text-gray-900 border-gray-300'} 
-                         focus:outline-none`}
-                            >
-                                <option value="all">All Transactions</option>
-                                <option value="permit">Permits Only</option>
-                                <option value="metered">Metered Only</option>
-                                <option value="refund">Refunds Only</option>
-                            </select>
-                        </div>
-
-                        {/* Date Range - Start */}
-                        <div>
-                            <label className={`block mb-2 text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                From Date
-                            </label>
+                    <div id="billing-date-filters" className={`mb-4 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-md border px-4 py-4 sm:max-w-md ${t.border} ${t.surface}`}>
+                        <div className="min-w-0">
+                            <label htmlFor="billing-from" className={t.label}>From</label>
                             <input
+                                id="billing-from"
                                 type="date"
                                 value={dateRange.start}
                                 onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-                                className={`w-full px-3 py-2 rounded-lg border 
-                         ${darkMode
-                                        ? 'bg-gray-700 text-white border-gray-600'
-                                        : 'bg-white text-gray-900 border-gray-300'} 
-                         focus:outline-none`}
+                                className={t.input}
                             />
                         </div>
-
-                        {/* Date Range - End */}
-                        <div>
-                            <label className={`block mb-2 text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                To Date
-                            </label>
+                        <div className="min-w-0">
+                            <label htmlFor="billing-to" className={t.label}>To</label>
                             <input
+                                id="billing-to"
                                 type="date"
                                 value={dateRange.end}
                                 onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-                                className={`w-full px-3 py-2 rounded-lg border 
-                         ${darkMode
-                                        ? 'bg-gray-700 text-white border-gray-600'
-                                        : 'bg-white text-gray-900 border-gray-300'} 
-                         focus:outline-none`}
+                                className={t.input}
                             />
-                        </div>
-
-                        {/* Reset Filters */}
-                        <div className="flex items-end">
-                            <button
-                                onClick={() => {
-                                    setFilterType('all');
-                                    setDateRange({ start: '', end: '' });
-                                    setSearchTerm('');
-                                }}
-                                className={`px-4 py-2 rounded-lg 
-                          ${darkMode
-                                        ? 'bg-gray-700 hover:bg-gray-600 text-gray-300'
-                                        : 'bg-gray-100 hover:bg-gray-200 text-gray-700'}`}
-                            >
-                                Reset Filters
-                            </button>
                         </div>
                     </div>
                 )}
-            </div>
 
-            {/* Billing History Table */}
-            <div className={`rounded-lg shadow-sm overflow-hidden ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border border-gray-100'}`}>
-                {loading ? (
-                    <div className="flex justify-center items-center py-12">
-                        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-red-700"></div>
-                    </div>
-                ) : error ? (
-                    <div className={`p-6 rounded-md ${darkMode ? 'bg-red-900/50 text-red-200' : 'bg-red-50 text-red-800'}`}>
-                        <p className="flex items-center">
-                            <FaExclamationTriangle className="mr-2 flex-shrink-0" />
-                            {error}
-                        </p>
-                    </div>
-                ) : filteredBillingHistory.length === 0 ? (
-                    <div className={`p-8 text-center ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                        <FaInfoCircle className="mx-auto mb-2 text-2xl" />
-                        <p>No billing records found matching your criteria.</p>
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="min-w-full divide-y divide-gray-200">
-                            <thead className={darkMode ? 'bg-gray-700' : 'bg-gray-50'}>
-                                <tr>
-                                    <th className={`px-6 py-3 text-left text-xs font-medium uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-500'}`}>
-                                        Date
-                                    </th>
-                                    <th className={`px-6 py-3 text-left text-xs font-medium uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-500'}`}>
-                                        Description
-                                    </th>
-                                    <th className={`px-6 py-3 text-left text-xs font-medium uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-500'}`}>
-                                        ID
-                                    </th>
-                                    <th className={`px-6 py-3 text-left text-xs font-medium uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-500'}`}>
-                                        Amount
-                                    </th>
-                                    <th className={`px-6 py-3 text-left text-xs font-medium uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-500'}`}>
-                                        Status
-                                    </th>
-                                    <th className={`px-6 py-3 text-right text-xs font-medium uppercase tracking-wider ${darkMode ? 'text-gray-300' : 'text-gray-500'}`}>
-                                        Actions
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className={`divide-y ${darkMode ? 'divide-gray-700' : 'divide-gray-200'}`}>
-                                {paginatedBillingHistory.map((bill) => (
-                                    <React.Fragment key={bill.id}>
-                                        <tr className={darkMode ? 'bg-gray-800 hover:bg-gray-700' : 'bg-white hover:bg-gray-50'}>
-                                            <td className={`px-6 py-4 whitespace-nowrap ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                                {bill.date}
-                                            </td>
-                                            <td className={`px-6 py-4 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                                <div className="text-sm font-medium">{bill.description}</div>
-                                                {bill.priceInfo && (
-                                                    <div className="text-xs text-green-500 mt-1">{bill.priceInfo}</div>
+                {downloadError && !showReceiptModal && (
+                    <p className="mb-4 text-sm text-red-600" role="alert">{downloadError}</p>
+                )}
+
+                {/* Billing history */}
+                {sectionState() || (
+                    <div className={`rounded-md border ${t.border} ${t.surface}`}>
+                        <div className="overflow-x-auto">
+                            <table className="min-w-[640px] w-full text-sm">
+                                <thead className={`border-b text-left ${t.border}`}>
+                                    <tr>
+                                        <th scope="col" className={th}>Date</th>
+                                        <th scope="col" className={th}>Description</th>
+                                        <th scope="col" className={`${th} text-right`}>Amount</th>
+                                        <th scope="col" className={th}>Status</th>
+                                        <th scope="col" className={`${th} text-right`}><span className="sr-only">Actions</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody className={`divide-y ${t.divide}`}>
+                                    {paginatedBillingHistory.map((bill) => {
+                                        const related = expandedId === bill.id ? findRelatedPermitSwitchTransactions(bill) : [];
+                                        return (
+                                            <React.Fragment key={bill.id}>
+                                                <tr className={`align-top ${t.rowHover}`}>
+                                                    <td className={`whitespace-nowrap px-4 py-3 tabular-nums ${t.body}`}>{bill.date}</td>
+                                                    <td className="px-4 py-3">
+                                                        <p className={`font-medium ${t.heading}`}>{bill.description}</p>
+                                                        <p className={`text-xs ${t.muted}`}>
+                                                            {[isRefundBill(bill) && 'Refund', bill.priceInfo, `ID ${bill.id}`].filter(Boolean).join(' · ')}
+                                                        </p>
+                                                    </td>
+                                                    <td className="whitespace-nowrap px-4 py-3 text-right">{amountCell(bill)}</td>
+                                                    <td className={`whitespace-nowrap px-4 py-3 ${t.body}`}>{bill.displayStatus || bill.status}</td>
+                                                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                                                        <div className="flex justify-end gap-4">
+                                                            {hasPermitSwitchRelations(bill) && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setExpandedId(expandedId === bill.id ? null : bill.id)}
+                                                                    aria-expanded={expandedId === bill.id}
+                                                                    className={t.action}
+                                                                >
+                                                                    {expandedId === bill.id ? 'Hide related' : 'Related'}
+                                                                </button>
+                                                            )}
+                                                            <button type="button" onClick={() => handleViewReceipt(bill)} className={t.link}>
+                                                                Receipt
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+
+                                                {/* Related permit switch transactions */}
+                                                {expandedId === bill.id && (
+                                                    <tr>
+                                                        <td colSpan="5" className={`px-4 py-3 ${darkMode ? 'bg-gray-900/40' : 'bg-gray-50'}`}>
+                                                            <p className={`mb-2 text-xs font-medium ${t.muted}`}>Related permit switch transactions</p>
+                                                            {related.length > 0 ? (
+                                                                <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                                                                    {related.map(relatedBill => (
+                                                                        <li key={relatedBill.id} className="flex items-center justify-between gap-4 px-3 py-2">
+                                                                            <div className="min-w-0">
+                                                                                <p className={`truncate ${t.heading}`}>{relatedBill.description}</p>
+                                                                                <p className={`text-xs tabular-nums ${t.muted}`}>{relatedBill.date}</p>
+                                                                            </div>
+                                                                            <div className="flex shrink-0 items-center gap-4">
+                                                                                <span className={`font-medium tabular-nums ${t.heading}`}>{relatedBill.formattedAmount}</span>
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => handleViewReceipt(relatedBill)}
+                                                                                    className={t.link}
+                                                                                >
+                                                                                    Receipt
+                                                                                </button>
+                                                                            </div>
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            ) : (
+                                                                <p className={`text-sm ${t.muted}`}>No related transactions found.</p>
+                                                            )}
+                                                        </td>
+                                                    </tr>
                                                 )}
-                                            </td>
-                                            <td className={`px-6 py-4 whitespace-nowrap ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                                {bill.id}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <span className={`text-sm font-medium ${bill.amount < 0 || bill.description.includes('Refund')
-                                                    ? 'text-green-500'
-                                                    : darkMode ? 'text-white' : 'text-gray-900'
-                                                    }`}>
-                                                    {bill.formattedAmount}
-                                                    {bill.adjustedAmount !== undefined && bill.adjustedAmount !== bill.amount && (
-                                                        <span className="ml-2 text-xs line-through text-gray-500">
-                                                            {formatCurrency(bill.amount)}
-                                                        </span>
-                                                    )}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium 
-                                          ${bill.displayStatus === 'Paid' || bill.status === 'Paid'
-                                                        ? 'bg-green-100 text-green-800'
-                                                        : bill.displayStatus === 'Refunded' || bill.status === 'Refunded'
-                                                            ? 'bg-blue-100 text-blue-800'
-                                                            : 'bg-red-100 text-red-800'}`}
-                                                >
-                                                    {bill.displayStatus || bill.status}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                                <button
-                                                    onClick={() => handleViewReceipt(bill)}
-                                                    className="text-red-500 hover:text-red-700 mr-3"
-                                                >
-                                                    View Receipt
-                                                </button>
+                                            </React.Fragment>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
 
-                                                {/* Add button to show related transactions if this is a permit switch */}
-                                                {(bill.description.includes('Permit Switch') ||
-                                                    (bill.description.includes('Permit') &&
-                                                        billingHistory.some(b => b.description.includes('Refund') &&
-                                                            b.description.includes('Permit Switch')))) && (
-                                                        <button
-                                                            onClick={() => setExpandedId(expandedId === bill.id ? null : bill.id)}
-                                                            className={`${darkMode ? 'text-purple-400 hover:text-purple-300' : 'text-purple-600 hover:text-purple-800'}`}
-                                                        >
-                                                            {expandedId === bill.id ? 'Hide Related' : 'Show Related'}
-                                                        </button>
-                                                    )}
-                                            </td>
-                                        </tr>
-
-                                        {/* Show related transactions if expanded */}
-                                        {expandedId === bill.id && (
-                                            <tr className={darkMode ? 'bg-gray-900' : 'bg-gray-50'}>
-                                                <td colSpan="6" className="px-6 py-4">
-                                                    <div className={`p-4 rounded-lg ${darkMode ? 'bg-gray-800' : 'bg-white'} border ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-                                                        <h4 className={`font-medium mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>Related Permit Switch Transactions</h4>
-                                                        {findRelatedPermitSwitchTransactions(bill).length > 0 ? (
-                                                            <ul className="space-y-2">
-                                                                {findRelatedPermitSwitchTransactions(bill).map(relatedBill => (
-                                                                    <li key={relatedBill.id} className={`p-2 rounded flex justify-between items-center ${darkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                                                                        <div>
-                                                                            <p className={`${darkMode ? 'text-white' : 'text-gray-900'}`}>{relatedBill.description}</p>
-                                                                            <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{relatedBill.date}</p>
-                                                                        </div>
-                                                                        <div className="flex items-center">
-                                                                            <span className={`mr-3 font-medium ${relatedBill.amount < 0 || relatedBill.description.includes('Refund')
-                                                                                ? 'text-green-500'
-                                                                                : darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                                                                {relatedBill.formattedAmount}
-                                                                            </span>
-                                                                            <button
-                                                                                onClick={() => handleViewReceipt(relatedBill)}
-                                                                                className="text-red-500 hover:text-red-700 text-sm"
-                                                                            >
-                                                                                View
-                                                                            </button>
-                                                                        </div>
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
-                                                        ) : (
-                                                            <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>No related transactions found.</p>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </React.Fragment>
-                                ))}
-                            </tbody>
-                        </table>
+                        {/* Pagination */}
+                        <div className={`flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 ${t.border}`}>
+                            <p className={`text-sm tabular-nums ${t.muted}`}>
+                                {pageStart}–{pageEnd} of {filteredBillingHistory.length}
+                            </p>
+                            {totalPages > 1 && (
+                                <div className="flex items-center gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => handlePageChange(currentPage - 1)}
+                                        disabled={currentPage === 1}
+                                        className={`${t.btn.secondary} px-3 py-1`}
+                                    >
+                                        Previous
+                                    </button>
+                                    <span className={`text-sm tabular-nums ${t.body}`}>
+                                        Page {currentPage} of {totalPages}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => handlePageChange(currentPage + 1)}
+                                        disabled={currentPage === totalPages}
+                                        className={`${t.btn.secondary} px-3 py-1`}
+                                    >
+                                        Next
+                                    </button>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 )}
             </div>
 
             {/* Receipt Modal */}
-            {
-                showReceiptModal && selectedBill && (
-                    <div className="fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-50 flex items-center justify-center p-4">
-                        <div className={`relative w-full max-w-md ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'} rounded-lg shadow-xl p-6`}>
-                            <button
-                                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
-                                onClick={() => setShowReceiptModal(false)}
-                            >
-                                <FaTimes size={20} />
+            {showReceiptModal && selectedBill && (
+                <Modal
+                    title="Receipt"
+                    onClose={closeReceiptModal}
+                    darkMode={darkMode}
+                    footer={(
+                        <>
+                            <button type="button" className={t.btn.secondary} onClick={closeReceiptModal}>
+                                Close
                             </button>
-
-                            <div className="flex items-center mb-4">
-                                <FaReceipt className="text-green-500 mr-2" size={24} />
-                                <h3 className="text-xl font-semibold">Payment Receipt</h3>
+                            <button
+                                type="button"
+                                className={t.btn.primary}
+                                onClick={() => handleDownloadReceipt(selectedBill)}
+                                disabled={downloadingId === selectedBill.id}
+                            >
+                                {downloadingId === selectedBill.id ? 'Downloading…' : 'Download PDF'}
+                            </button>
+                        </>
+                    )}
+                >
+                    <dl className="space-y-2 text-sm">
+                        {[
+                            ['Receipt number', <span className="tabular-nums">{selectedBill.receiptNumber}</span>],
+                            ['Date', <span className="tabular-nums">{selectedBill.date}</span>],
+                            [selectedBill.description.includes('Refund') ? 'Refund for' : 'Description', selectedBill.description],
+                            ['Status', selectedBill.displayStatus || selectedBill.status],
+                            ['Amount', amountCell(selectedBill)],
+                        ].map(([label, value]) => (
+                            <div key={label} className="flex justify-between gap-4">
+                                <dt className={`shrink-0 ${t.muted}`}>{label}</dt>
+                                <dd className={`min-w-0 text-right ${t.heading}`}>{value}</dd>
                             </div>
+                        ))}
+                    </dl>
 
-                            <div className={`p-4 mb-4 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                                <div className="flex justify-between mb-2">
-                                    <span className={darkMode ? 'text-gray-300' : 'text-gray-600'}>Receipt Number:</span>
-                                    <span className="font-medium">{selectedBill.receiptNumber}</span>
-                                </div>
-                                <div className="flex justify-between mb-2">
-                                    <span className={darkMode ? 'text-gray-300' : 'text-gray-600'}>Date:</span>
-                                    <span className="font-medium">{selectedBill.date}</span>
-                                </div>
-                                <div className="flex justify-between mb-2">
-                                    <span className={darkMode ? 'text-gray-300' : 'text-gray-600'}>
-                                        {selectedBill.description.includes('Refund') ? 'Refund For:' : 'Description:'}
-                                    </span>
-                                    <span className="font-medium">{selectedBill.description}</span>
-                                </div>
-                                <div className="flex justify-between mb-2">
-                                    <span className={darkMode ? 'text-gray-300' : 'text-gray-600'}>Payment Method:</span>
-                                    <span className="font-medium">{selectedBill.paymentMethod}</span>
-                                </div>
-                                <div className="flex justify-between py-2 border-b border-dashed">
-                                    <span className={`${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                        Amount
-                                    </span>
-                                    <span className={`font-bold ${selectedBill.amount < 0 || selectedBill.description.includes('Refund') ? 'text-green-500' : ''}`}>
-                                        {selectedBill.formattedAmount}
-                                        {selectedBill.adjustedAmount !== undefined && selectedBill.adjustedAmount !== selectedBill.amount && (
-                                            <span className="ml-2 text-xs line-through text-gray-500">
-                                                {formatCurrency(selectedBill.amount)}
-                                            </span>
-                                        )}
-                                    </span>
-                                </div>
+                    {selectedBill.priceInfo && (
+                        <p className={`mt-3 text-sm ${t.body}`}>{selectedBill.priceInfo}</p>
+                    )}
 
-                                {/* Price Adjustment Info */}
-                                {selectedBill.priceInfo && (
-                                    <div className="mt-2 py-2 px-3 bg-green-100 text-green-800 rounded-md text-sm">
-                                        <FaInfoCircle className="inline-block mr-1" />
-                                        {selectedBill.priceInfo}
-                                    </div>
-                                )}
+                    {selectedBill.status === 'Refunded' && (
+                        <p className={`mt-3 border-t pt-3 text-sm ${t.border} ${t.body}`}>This transaction is a refund.</p>
+                    )}
 
-                                {selectedBill.status === 'Refunded' && (
-                                    <div className="mt-4 pt-4 border-t border-gray-500">
-                                        <div className="text-center text-sm">
-                                            <span className={`inline-block px-2 py-1 rounded-full 
-                                                    ${darkMode ? 'bg-blue-900 text-blue-200' : 'bg-blue-100 text-blue-800'}`}>
-                                                This transaction is a refund
-                                            </span>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Special information for permit switch transactions */}
-                                {selectedBill.description && selectedBill.description.includes('Permit Switch') && (
-                                    <div className="mt-4 pt-4 border-t border-gray-500">
-                                        <div className="text-center text-sm">
-                                            <span className={`inline-block px-2 py-1 rounded-full 
-                                                    ${darkMode ? 'bg-purple-900 text-purple-200' : 'bg-purple-100 text-purple-800'}`}>
-                                                Permit Switch Transaction
-                                            </span>
-                                            <p className={`mt-2 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                                                This transaction is part of a permit switch. When switching permits,
-                                                you may see multiple related transactions including the initial purchase,
-                                                refund for the old permit, and purchase of the new permit.
-                                            </p>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="flex justify-end space-x-3">
-                                <button
-                                    className={`px-4 py-2 rounded-lg font-medium text-sm ${darkMode ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800'}`}
-                                    onClick={() => setShowReceiptModal(false)}
-                                >
-                                    Close
-                                </button>
-                                <button
-                                    className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium flex items-center"
-                                    onClick={() => handleDownloadReceipt(selectedBill)}
-                                >
-                                    <FaFileDownload className="mr-2" />
-                                    Download PDF
-                                </button>
-                            </div>
+                    {/* Special information for permit switch transactions */}
+                    {selectedBill.description.includes('Permit Switch') && (
+                        <div className={`mt-3 border-t pt-3 text-sm ${t.border}`}>
+                            <p className={`font-medium ${t.heading}`}>Permit switch transaction</p>
+                            <p className={`mt-1 ${t.body}`}>
+                                This transaction is part of a permit switch. When switching permits,
+                                you may see multiple related transactions including the initial purchase,
+                                refund for the old permit, and purchase of the new permit.
+                            </p>
                         </div>
-                    </div>
-                )
-            }
+                    )}
 
-            {/* Add pagination controls at the bottom of the table */}
-            {filteredBillingHistory.length > 0 && (
-                <div className={`px-6 py-4 flex items-center justify-between border-t ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-                    <div>
-                        <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>
-                            Showing <span className="font-medium">{Math.min((currentPage - 1) * itemsPerPage + 1, filteredBillingHistory.length)}</span> to{' '}
-                            <span className="font-medium">{Math.min(currentPage * itemsPerPage, filteredBillingHistory.length)}</span> of{' '}
-                            <span className="font-medium">{filteredBillingHistory.length}</span> results
-                        </p>
-                    </div>
-                    <div className="flex space-x-2">
-                        <button
-                            onClick={() => handlePageChange(currentPage - 1)}
-                            disabled={currentPage === 1}
-                            className={`px-3 py-1 rounded-md ${currentPage === 1
-                                ? 'opacity-50 cursor-not-allowed'
-                                : darkMode
-                                    ? 'bg-gray-700 hover:bg-gray-600'
-                                    : 'bg-gray-100 hover:bg-gray-200'
-                                } ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}
-                        >
-                            Previous
-                        </button>
-
-                        {/* Always show first 5 pages */}
-                        {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                            const pageNumber = i + 1;
-                            return (
-                                <button
-                                    key={pageNumber}
-                                    onClick={() => handlePageChange(pageNumber)}
-                                    className={`px-3 py-1 rounded-md ${currentPage === pageNumber
-                                        ? darkMode
-                                            ? 'bg-red-600 text-white'
-                                            : 'bg-red-500 text-white'
-                                        : darkMode
-                                            ? 'bg-gray-700 hover:bg-gray-600 text-gray-300'
-                                            : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-                                        }`}
-                                >
-                                    {pageNumber}
-                                </button>
-                            );
-                        })}
-
-                        {/* If current page is > 5, show current page */}
-                        {currentPage > 5 && (
-                            <>
-                                <span className={`px-2 py-1 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>...</span>
-                                <button
-                                    onClick={() => handlePageChange(currentPage)}
-                                    className={`px-3 py-1 rounded-md ${darkMode
-                                        ? 'bg-red-600 text-white'
-                                        : 'bg-red-500 text-white'
-                                        }`}
-                                >
-                                    {currentPage}
-                                </button>
-                            </>
-                        )}
-
-                        {/* If there are more than 5 pages, show a button to go to page 6 */}
-                        {totalPages > 5 && currentPage < 6 && (
-                            <button
-                                onClick={() => handlePageChange(6)}
-                                className={`px-3 py-1 rounded-md ${darkMode
-                                    ? 'bg-gray-700 hover:bg-gray-600 text-gray-300'
-                                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-                                    }`}
-                            >
-                                ...
-                            </button>
-                        )}
-
-                        <button
-                            onClick={() => handlePageChange(currentPage + 1)}
-                            disabled={currentPage === totalPages || totalPages === 0}
-                            className={`px-3 py-1 rounded-md ${currentPage === totalPages || totalPages === 0
-                                ? 'opacity-50 cursor-not-allowed'
-                                : darkMode
-                                    ? 'bg-gray-700 hover:bg-gray-600'
-                                    : 'bg-gray-100 hover:bg-gray-200'
-                                } ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}
-                        >
-                            Next
-                        </button>
-                    </div>
-                </div>
+                    {downloadError && (
+                        <p className="mt-3 text-sm text-red-600" role="alert">{downloadError}</p>
+                    )}
+                </Modal>
             )}
-        </div >
+        </div>
     );
 };
 
-export default Billing; 
+export default Billing;

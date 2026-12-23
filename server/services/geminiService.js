@@ -1,4 +1,4 @@
-const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { GoogleGenAI } = require('@google/genai');
 
 class GeminiService {
   constructor() {
@@ -9,8 +9,8 @@ class GeminiService {
       return;
     }
 
-    this.genAI = new GoogleGenerativeAI(this.apiKey);
-    this.model = this.genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    this.genAI = new GoogleGenAI({ apiKey: this.apiKey });
+    this.modelName = "gemini-3.8-flash";
 
     // System prompt for the parking assistant
     this.systemPrompt = `You are the SBU Parking Assistant, a helpful AI chatbot for Stony Brook University's parking management system. 
@@ -255,9 +255,8 @@ Always maintain a helpful, professional tone while being conversational and appr
       prompt += `Please provide a helpful response as the SBU Parking Assistant. Use the comprehensive user data above to personalize your response and provide relevant suggestions:`;
 
       // Generate response
-      const result = await this.model.generateContent(prompt);
-      const response = await result.response;
-      const text = response.text();
+      const response = await this.genAI.models.generateContent({ model: this.modelName, contents: prompt });
+      const text = response.text ?? '';
 
       return text.trim();
 
@@ -521,9 +520,8 @@ Always maintain a helpful, professional tone while being conversational and appr
     }
 
     try {
-      const result = await this.model.generateContent(intentPrompt);
-      const response = await result.response;
-      return response.text().trim();
+      const response = await this.genAI.models.generateContent({ model: this.modelName, contents: intentPrompt });
+      return (response.text ?? '').trim();
     } catch (error) {
       console.error('Gemini intent response error:', error);
       throw new Error('Failed to generate AI response for intent');

@@ -1,5 +1,5 @@
 {
-    "name": "p4sbu-server",
+    "name": "parkwise-server",
     "version": "1.0.0",
     "description": "SBU Parking Management System API Server",
     "main": "server.js",
@@ -12,10 +12,11 @@
         "test:concurrency": "node tests/concurrencyTest.js",
         "test:gemini": "node scripts/test-gemini.js",
         "test:parking": "node scripts/test-comprehensive-parking.js",
-        "list:buildings": "node scripts/list-buildings.js"
+        "list:buildings": "node scripts/list-buildings.js",
+        "sync:lots": "node scripts/sync-sbu-lots.js"
     },
     "dependencies": {
-        "@google/generative-ai": "^0.21.0",
+        "@google/genai": "^2.27.0",
         "@supabase/supabase-js": "^2.50.2",
         "axios": "^1.6.0",
         "bcrypt": "^5.1.1",
@@ -44,7 +45,7 @@
         "supertest": "^6.3.4"
     },
     "engines": {
-        "node": "22.x",
-        "npm": "10.x"
+        "node": "24.x",
+        "npm": "11.x"
     }
 }

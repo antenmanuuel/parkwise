@@ -504,16 +504,27 @@ export const sbuLocations = [
         name: "Nobel Quad",
         description: "Residential complex for upperclassmen with apartment-style living",
         coordinates: [-73.12904660250004, 40.912485397841294],
-    }
-
-
-
-
-
-
-
-
-
+    },
+    {
+        name: "Stony Brook University Hospital",
+        description: "Main hospital of Stony Brook Medicine",
+        coordinates: [-73.115282, 40.909405],
+    },
+    {
+        name: "Chapin Apartments",
+        description: "Graduate and family student apartment complex",
+        coordinates: [-73.10978, 40.907349],
+    },
+    {
+        name: "School of Dental Medicine",
+        description: "Stony Brook School of Dental Medicine on South Campus",
+        coordinates: [-73.120318, 40.902611],
+    },
+    {
+        name: "Stony Brook Cancer Center",
+        description: "Stony Brook Medicine cancer treatment center",
+        coordinates: [-73.117171, 40.908813],
+    },
 ];
 
 /**

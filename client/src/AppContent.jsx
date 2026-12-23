@@ -123,16 +123,20 @@ const AppContent = () => {
         console.log('Starting redirection to:', dashboardRoute);
 
         // First update the state, then redirect after a brief delay
+        // Return to Find Parking when sign-in interrupted a reservation; it restores the saved selection
+        const destination = reservationPending && redirectPath ? redirectPath : dashboardRoute;
+
         setTimeout(() => {
-          console.log('Executing redirect to:', dashboardRoute);
+          console.log('Executing redirect to:', destination);
           // Use direct navigation to ensure the page reloads with the new auth state
-          window.location.href = dashboardRoute;
+          window.location.href = destination;
         }, 300); // Slightly longer delay to ensure state updates
 
         return true;
       } else {
         console.error('Login failed:', result.error);
-        return false;
+        // Pass the server's reason (e.g. account pending approval) back to the form
+        return result.error || false;
       }
     } catch (error) {
       console.error('Login error:', error);

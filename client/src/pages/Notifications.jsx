@@ -1,10 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { NotificationService, AuthService } from '../utils/api';
-import { FaCheck, FaCheckDouble, FaTrash, FaClock, FaFilter, FaExclamationTriangle, FaParking, FaInfoCircle, FaArrowLeft, FaCog } from 'react-icons/fa';
+import { getTheme } from '../utils/theme';
+
+const FILTERS = [
+    { value: 'all', label: 'All' },
+    { value: 'unread', label: 'Unread' },
+    { value: 'fine', label: 'Fines' },
+    { value: 'permit', label: 'Permits' },
+    { value: 'reservation', label: 'Reservations' },
+    { value: 'system', label: 'System' },
+];
+const TYPE_FILTERS = ['fine', 'permit', 'reservation', 'system'];
+// The API can't filter by type, so type filters fetch this many recent notifications and page through them locally
+const TYPE_FILTER_FETCH_LIMIT = 500;
+
+const TYPE_LABELS = { fine: 'Fine', permit: 'Permit', reservation: 'Reservation', system: 'System' };
 
 const Notifications = ({ darkMode }) => {
     const navigate = useNavigate();
+    const t = getTheme(darkMode);
     const [notifications, setNotifications] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -29,27 +44,29 @@ const Notifications = ({ darkMode }) => {
                 setLoading(true);
                 setError('');
 
-                // Build query parameters
+                const isTypeFilter = TYPE_FILTERS.includes(filter);
                 const unreadOnly = filter === 'unread';
                 const skip = (currentPage - 1) * notificationsPerPage;
-                const limit = notificationsPerPage;
 
-                const result = await NotificationService.getNotifications(limit, unreadOnly, skip);
+                const result = isTypeFilter
+                    ? await NotificationService.getNotifications(TYPE_FILTER_FETCH_LIMIT, false, 0)
+                    : await NotificationService.getNotifications(notificationsPerPage, unreadOnly, skip);
 
                 if (result.success) {
-                    // If we're filtering by type, do it client-side
-                    let filteredNotifications = result.data.notifications;
-                    if (filter === 'fine' || filter === 'permit' || filter === 'reservation' || filter === 'system') {
-                        filteredNotifications = filteredNotifications.filter(note => note.type === filter);
-                    }
-
-                    setNotifications(filteredNotifications);
+                    const fetched = result.data.notifications || [];
                     setUnreadCount(result.data.unreadCount);
                     setTotalCount(result.data.totalCount);
 
-                    // Calculate total pages
-                    const total = filter === 'unread' ? result.data.unreadCount : result.data.totalCount;
-                    setTotalPages(Math.ceil(total / notificationsPerPage));
+                    if (isTypeFilter) {
+                        // Filter by type client-side, then paginate the filtered list
+                        const ofType = fetched.filter(note => note.type === filter);
+                        setNotifications(ofType.slice(skip, skip + notificationsPerPage));
+                        setTotalPages(Math.ceil(ofType.length / notificationsPerPage));
+                    } else {
+                        setNotifications(fetched);
+                        const total = unreadOnly ? result.data.unreadCount : result.data.totalCount;
+                        setTotalPages(Math.ceil(total / notificationsPerPage));
+                    }
                 } else {
                     setError(result.error || 'Failed to load notifications');
                 }
@@ -64,31 +81,39 @@ const Notifications = ({ darkMode }) => {
         fetchNotifications();
     }, [navigate, filter, currentPage]);
 
+    const flashSuccess = (message) => {
+        setSuccessMessage(message);
+        // Clear success message after 3 seconds
+        setTimeout(() => {
+            setSuccessMessage('');
+        }, 3000);
+    };
+
+    const flashError = (message) => {
+        setError(message);
+        // Clear error message after 3 seconds
+        setTimeout(() => {
+            setError('');
+        }, 3000);
+    };
+
     // Handle marking notification as read
     const handleMarkAsRead = async (notificationId) => {
         try {
             const result = await NotificationService.markAsRead(notificationId);
             if (result.success) {
                 // Update the notification in the list
-                setNotifications(notifications.map(note =>
+                setNotifications(prev => prev.map(note =>
                     note._id === notificationId ? { ...note, isRead: true } : note
                 ));
                 setUnreadCount(prev => Math.max(0, prev - 1));
-                setSuccessMessage('Notification marked as read');
-
-                // Clear success message after 3 seconds
-                setTimeout(() => {
-                    setSuccessMessage('');
-                }, 3000);
+                flashSuccess('Notification marked as read');
+            } else {
+                flashError(result.error || 'Failed to mark notification as read');
             }
         } catch (error) {
             console.error('Error marking notification as read:', error);
-            setError('Failed to mark notification as read');
-
-            // Clear error message after 3 seconds
-            setTimeout(() => {
-                setError('');
-            }, 3000);
+            flashError('Failed to mark notification as read');
         }
     };
 
@@ -98,23 +123,16 @@ const Notifications = ({ darkMode }) => {
             const result = await NotificationService.markAllAsRead();
             if (result.success) {
                 // Update all notifications in the list
-                setNotifications(notifications.map(note => ({ ...note, isRead: true })));
+                setNotifications(prev => prev.map(note => ({ ...note, isRead: true })));
                 setUnreadCount(0);
-                setSuccessMessage(`${result.data.count} notifications marked as read`);
-
-                // Clear success message after 3 seconds
-                setTimeout(() => {
-                    setSuccessMessage('');
-                }, 3000);
+                const count = result.data?.count ?? 0;
+                flashSuccess(`${count} notification${count === 1 ? '' : 's'} marked as read`);
+            } else {
+                flashError(result.error || 'Failed to mark all notifications as read');
             }
         } catch (error) {
             console.error('Error marking all notifications as read:', error);
-            setError('Failed to mark all notifications as read');
-
-            // Clear error message after 3 seconds
-            setTimeout(() => {
-                setError('');
-            }, 3000);
+            flashError('Failed to mark all notifications as read');
         }
     };
 
@@ -125,7 +143,8 @@ const Notifications = ({ darkMode }) => {
             if (result.success) {
                 // Remove the notification from the list
                 const deletedNote = notifications.find(note => note._id === notificationId);
-                setNotifications(notifications.filter(note => note._id !== notificationId));
+                const remaining = notifications.filter(note => note._id !== notificationId);
+                setNotifications(remaining);
 
                 // Update counts
                 if (deletedNote && !deletedNote.isRead) {
@@ -133,21 +152,18 @@ const Notifications = ({ darkMode }) => {
                 }
                 setTotalCount(prev => Math.max(0, prev - 1));
 
-                setSuccessMessage('Notification deleted');
+                // If that emptied this page, step back to the previous one
+                if (remaining.length === 0 && currentPage > 1) {
+                    setCurrentPage(page => Math.max(1, page - 1));
+                }
 
-                // Clear success message after 3 seconds
-                setTimeout(() => {
-                    setSuccessMessage('');
-                }, 3000);
+                flashSuccess('Notification deleted');
+            } else {
+                flashError(result.error || 'Failed to delete notification');
             }
         } catch (error) {
             console.error('Error deleting notification:', error);
-            setError('Failed to delete notification');
-
-            // Clear error message after 3 seconds
-            setTimeout(() => {
-                setError('');
-            }, 3000);
+            flashError('Failed to delete notification');
         }
     };
 
@@ -164,289 +180,198 @@ const Notifications = ({ darkMode }) => {
         }
     };
 
-    // Get icon for notification type
-    const getNotificationIcon = (type) => {
-        switch (type) {
-            case 'fine':
-                return <FaExclamationTriangle className="text-red-500" />;
-            case 'permit':
-                return <FaParking className="text-yellow-500" />;
-            case 'reservation':
-                return <FaClock className="text-blue-500" />;
-            case 'system':
-            default:
-                return <FaInfoCircle className="text-gray-500" />;
-        }
+    const changeFilter = (value) => {
+        setFilter(value);
+        setCurrentPage(1); // Reset to first page on filter change
     };
 
     // Format date
     const formatDate = (dateString) => {
         const date = new Date(dateString);
-        return date.toLocaleString();
+        if (isNaN(date.getTime())) return '';
+        return date.toLocaleString([], {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+        });
     };
 
+    const emptyText = filter === 'all'
+        ? 'No notifications yet.'
+        : filter === 'unread'
+            ? 'No unread notifications.'
+            : `No ${FILTERS.find(f => f.value === filter)?.label.toLowerCase() || filter} notifications.`;
+
+    // Page buttons: first, current ±1, last, with gaps between
+    const pageItems = [];
+    for (let page = 1; page <= totalPages; page++) {
+        if (page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1) {
+            if (pageItems.length && page - pageItems[pageItems.length - 1] > 1) pageItems.push('gap');
+            pageItems.push(page);
+        }
+    }
+    const pageBtn = (active) => `min-w-8 rounded-md border px-2.5 py-1 text-sm tabular-nums ${active
+        ? 'border-sbu bg-sbu text-white'
+        : `${t.border} ${t.heading} ${t.rowHover}`}`;
+    const pageNavBtn = `rounded-md border px-3 py-1 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${t.border} ${t.heading} ${t.rowHover}`;
+
     return (
-        <div className={`min-h-screen ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
-            <div className="container mx-auto px-4 py-8">
-                <div className="flex items-center mb-6">
-                    <button
-                        onClick={() => navigate('/profile')}
-                        className={`mr-4 p-2 rounded-full ${darkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-200'}`}
-                    >
-                        <FaArrowLeft />
-                    </button>
-                    <h1 className="text-2xl font-bold">Notifications</h1>
+        <div className={`min-h-screen ${t.page}`}>
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+                <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                    <div className="min-w-0">
+                        <button
+                            type="button"
+                            onClick={() => navigate('/profile')}
+                            className={`mb-2 text-sm hover:underline ${t.muted}`}
+                        >
+                            ← Profile
+                        </button>
+                        <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>Notifications</h1>
+                        <p className={`mt-1 ${t.body}`}>
+                            {unreadCount} unread of {totalCount} total.
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-4">
+                        <button
+                            type="button"
+                            className={t.action}
+                            onClick={() => navigate('/settings', { state: { activeSection: 'notifications' } })}
+                        >
+                            Notification settings
+                        </button>
+                        {unreadCount > 0 && (
+                            <button type="button" className={t.btn.secondary} onClick={handleMarkAllAsRead}>
+                                Mark all as read
+                            </button>
+                        )}
+                    </div>
+                </header>
+
+                {/* Filters */}
+                <div className={`mb-4 flex flex-wrap gap-x-1 gap-y-2 border-b ${t.border}`} role="group" aria-label="Filter notifications">
+                    {FILTERS.map(option => {
+                        const active = filter === option.value;
+                        return (
+                            <button
+                                key={option.value}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => changeFilter(option.value)}
+                                className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${active
+                                    ? `border-sbu ${t.heading}`
+                                    : `border-transparent ${t.muted} ${darkMode ? 'hover:text-gray-200' : 'hover:text-gray-800'}`}`}
+                            >
+                                {option.label}
+                            </button>
+                        );
+                    })}
                 </div>
 
                 {/* Success/Error Messages */}
                 {successMessage && (
-                    <div className={`p-4 mb-4 rounded-md ${darkMode ? 'bg-green-800 text-green-200' : 'bg-green-100 text-green-800'}`}>
+                    <p className={`mb-4 rounded-md border border-l-4 border-l-sbu px-4 py-2.5 text-sm ${t.border} ${t.surface} ${t.heading}`} role="status">
                         {successMessage}
-                    </div>
+                    </p>
                 )}
-
-                {error && (
-                    <div className={`p-4 mb-4 rounded-md ${darkMode ? 'bg-red-800 text-red-200' : 'bg-red-100 text-red-800'}`}>
+                {error && !loading && (
+                    <p className={`mb-4 rounded-md border px-4 py-3 text-sm text-red-600 ${t.border} ${t.surface}`} role="alert">
                         {error}
-                    </div>
+                    </p>
                 )}
-
-                {/* Filters and Actions */}
-                <div className={`mb-6 p-4 rounded-lg shadow-md ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="flex items-center">
-                            <FaFilter className="mr-2" />
-                            <select
-                                value={filter}
-                                onChange={(e) => {
-                                    setFilter(e.target.value);
-                                    setCurrentPage(1); // Reset to first page on filter change
-                                }}
-                                className={`rounded-md p-2 ${darkMode
-                                    ? 'bg-gray-700 border-gray-600 text-white'
-                                    : 'bg-white border-gray-300 text-gray-700'}`}
-                            >
-                                <option value="all">All Notifications</option>
-                                <option value="unread">Unread Only</option>
-                                <option value="fine">Fines</option>
-                                <option value="permit">Permits</option>
-                                <option value="reservation">Reservations</option>
-                                <option value="system">System</option>
-                            </select>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                            <span className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                {unreadCount} unread / {totalCount} total
-                            </span>
-                            {unreadCount > 0 && (
-                                <button
-                                    onClick={handleMarkAllAsRead}
-                                    className={`flex items-center px-3 py-1.5 rounded-md text-sm ${darkMode
-                                        ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                                        : 'bg-blue-600 hover:bg-blue-700 text-white'
-                                        }`}
-                                >
-                                    <FaCheckDouble className="mr-2" />
-                                    Mark All Read
-                                </button>
-                            )}
-                            <button
-                                onClick={() => navigate('/settings', { state: { activeSection: 'notifications' } })}
-                                className={`flex items-center px-3 py-1.5 rounded-md text-sm ${darkMode
-                                    ? 'bg-gray-700 hover:bg-gray-600 text-white'
-                                    : 'bg-gray-200 hover:bg-gray-300 text-gray-800'
-                                    }`}
-                                title="Notification Settings"
-                            >
-                                <FaCog className="mr-2" />
-                                Settings
-                            </button>
-                        </div>
-                    </div>
-                </div>
 
                 {/* Notifications List */}
-                <div className={`rounded-lg shadow-md overflow-hidden ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                    {loading ? (
-                        <div className="p-6 text-center">
-                            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-red-600 mx-auto"></div>
-                            <p className={`mt-2 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Loading notifications...</p>
-                        </div>
-                    ) : notifications.length === 0 ? (
-                        <div className="p-6 text-center">
-                            <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>
-                                {filter === 'all'
-                                    ? 'No notifications found.'
-                                    : filter === 'unread'
-                                        ? 'No unread notifications.'
-                                        : `No ${filter} notifications found.`}
-                            </p>
-                        </div>
-                    ) : (
-                        <ul>
-                            {notifications.map((notification) => (
-                                <li
-                                    key={notification._id}
-                                    className={`px-6 py-4 border-b ${darkMode ? 'border-gray-700' : 'border-gray-200'
-                                        } ${!notification.isRead ? (darkMode ? 'bg-gray-700' : 'bg-blue-50') : ''
-                                        }`}
+                {loading ? (
+                    <p className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${t.muted}`}>Loading…</p>
+                ) : notifications.length === 0 ? (
+                    <p className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${t.muted}`}>{emptyText}</p>
+                ) : (
+                    <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                        {notifications.map((notification) => (
+                            <li
+                                key={notification._id}
+                                className={`flex flex-col gap-2 border-l-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-4 ${notification.isRead ? 'border-l-transparent' : 'border-l-sbu'}`}
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() => handleNotificationClick(notification)}
+                                    className="min-w-0 flex-1 text-left"
                                 >
-                                    <div className="flex items-start gap-4">
-                                        <div className={`flex-shrink-0 mt-1 rounded-full p-2 ${notification.type === 'fine'
-                                            ? 'bg-red-100 text-red-600'
-                                            : notification.type === 'permit'
-                                                ? 'bg-yellow-100 text-yellow-600'
-                                                : notification.type === 'reservation'
-                                                    ? 'bg-blue-100 text-blue-600'
-                                                    : 'bg-gray-100 text-gray-600'
-                                            }`}
+                                    <span className={`flex flex-wrap items-center gap-2 text-sm ${t.heading} ${notification.isRead ? 'font-medium' : 'font-semibold'}`}>
+                                        <span className={notification.actionUrl ? 'hover:underline' : ''}>{notification.title}</span>
+                                        <span className={t.pill}>{TYPE_LABELS[notification.type] || 'System'}</span>
+                                        {!notification.isRead && <span className="sr-only">(unread)</span>}
+                                    </span>
+                                    <span className={`mt-0.5 block break-words text-sm ${t.body}`}>{notification.message}</span>
+                                    <span className={`mt-0.5 block text-xs ${t.muted}`}>{formatDate(notification.createdAt)}</span>
+                                </button>
+                                <span className="flex shrink-0 items-center gap-4 sm:pt-0.5">
+                                    {!notification.isRead && (
+                                        <button
+                                            type="button"
+                                            className={t.action}
+                                            onClick={() => handleMarkAsRead(notification._id)}
+                                            aria-label={`Mark "${notification.title}" as read`}
                                         >
-                                            {getNotificationIcon(notification.type)}
-                                        </div>
-
-                                        <div
-                                            className="flex-1 cursor-pointer"
-                                            onClick={() => handleNotificationClick(notification)}
-                                        >
-                                            <h3 className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                                {notification.title}
-                                                {!notification.isRead && (
-                                                    <span className="inline-block ml-2 w-2 h-2 bg-blue-600 rounded-full"></span>
-                                                )}
-                                            </h3>
-                                            <p className={`mt-1 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                                                {notification.message}
-                                            </p>
-                                            <p className={`text-xs mt-1 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                {formatDate(notification.createdAt)}
-                                            </p>
-                                        </div>
-
-                                        <div className="flex gap-1">
-                                            {!notification.isRead && (
-                                                <button
-                                                    onClick={() => handleMarkAsRead(notification._id)}
-                                                    className={`p-2 rounded-full ${darkMode ? 'hover:bg-gray-600' : 'hover:bg-gray-200'}`}
-                                                    title="Mark as read"
-                                                >
-                                                    <FaCheck className="text-green-500" />
-                                                </button>
-                                            )}
-                                            <button
-                                                onClick={() => handleDeleteNotification(notification._id)}
-                                                className={`p-2 rounded-full ${darkMode ? 'hover:bg-gray-600' : 'hover:bg-gray-200'}`}
-                                                title="Delete notification"
-                                            >
-                                                <FaTrash className="text-red-500" />
-                                            </button>
-                                        </div>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
+                                            Mark read
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        className={t.dangerLink}
+                                        onClick={() => handleDeleteNotification(notification._id)}
+                                        aria-label={`Delete "${notification.title}"`}
+                                    >
+                                        Delete
+                                    </button>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
 
                 {/* Pagination */}
                 {totalPages > 1 && (
-                    <div className="flex justify-center mt-6">
-                        <nav className="flex items-center space-x-2">
-                            <button
-                                onClick={() => setCurrentPage(page => Math.max(1, page - 1))}
-                                disabled={currentPage === 1}
-                                className={`px-3 py-1 rounded-md ${currentPage === 1
-                                    ? darkMode
-                                        ? 'bg-gray-700 text-gray-500 cursor-not-allowed'
-                                        : 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                                    : darkMode
-                                        ? 'bg-gray-700 text-white hover:bg-gray-600'
-                                        : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                                    }`}
-                            >
-                                Previous
-                            </button>
-
-                            {/* First Page */}
-                            {currentPage > 3 && (
-                                <>
-                                    <button
-                                        onClick={() => setCurrentPage(1)}
-                                        className={`px-3 py-1 rounded-md ${darkMode
-                                            ? 'bg-gray-700 text-white hover:bg-gray-600'
-                                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
-                                    >
-                                        1
-                                    </button>
-                                    {currentPage > 4 && (
-                                        <span className={`px-2 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>...</span>
-                                    )}
-                                </>
-                            )}
-
-                            {/* Page Numbers */}
-                            {[...Array(totalPages)].map((_, index) => {
-                                const pageNumber = index + 1;
-                                // Show current page and one page before and after
-                                if (
-                                    pageNumber === currentPage ||
-                                    pageNumber === currentPage - 1 ||
-                                    pageNumber === currentPage + 1
-                                ) {
-                                    return (
-                                        <button
-                                            key={index}
-                                            onClick={() => setCurrentPage(pageNumber)}
-                                            className={`px-3 py-1 rounded-md ${currentPage === pageNumber
-                                                ? 'bg-red-600 text-white'
-                                                : darkMode
-                                                    ? 'bg-gray-700 text-white hover:bg-gray-600'
-                                                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
-                                        >
-                                            {pageNumber}
-                                        </button>
-                                    );
-                                }
-                                return null;
-                            })}
-
-                            {/* Last Page */}
-                            {currentPage < totalPages - 2 && (
-                                <>
-                                    {currentPage < totalPages - 3 && (
-                                        <span className={`px-2 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>...</span>
-                                    )}
-                                    <button
-                                        onClick={() => setCurrentPage(totalPages)}
-                                        className={`px-3 py-1 rounded-md ${darkMode
-                                            ? 'bg-gray-700 text-white hover:bg-gray-600'
-                                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
-                                    >
-                                        {totalPages}
-                                    </button>
-                                </>
-                            )}
-
-                            <button
-                                onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))}
-                                disabled={currentPage === totalPages}
-                                className={`px-3 py-1 rounded-md ${currentPage === totalPages
-                                    ? darkMode
-                                        ? 'bg-gray-700 text-gray-500 cursor-not-allowed'
-                                        : 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                                    : darkMode
-                                        ? 'bg-gray-700 text-white hover:bg-gray-600'
-                                        : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                                    }`}
-                            >
-                                Next
-                            </button>
-                        </nav>
-                    </div>
+                    <nav className="mt-6 flex flex-wrap items-center justify-center gap-2" aria-label="Pagination">
+                        <button
+                            type="button"
+                            onClick={() => setCurrentPage(page => Math.max(1, page - 1))}
+                            disabled={currentPage === 1}
+                            className={pageNavBtn}
+                        >
+                            Previous
+                        </button>
+                        {pageItems.map((item, index) => (
+                            item === 'gap' ? (
+                                <span key={`gap-${index}`} className={`px-1 text-sm ${t.muted}`} aria-hidden="true">…</span>
+                            ) : (
+                                <button
+                                    key={item}
+                                    type="button"
+                                    onClick={() => setCurrentPage(item)}
+                                    aria-current={item === currentPage ? 'page' : undefined}
+                                    aria-label={`Page ${item}`}
+                                    className={pageBtn(item === currentPage)}
+                                >
+                                    {item}
+                                </button>
+                            )
+                        ))}
+                        <button
+                            type="button"
+                            onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))}
+                            disabled={currentPage === totalPages}
+                            className={pageNavBtn}
+                        >
+                            Next
+                        </button>
+                    </nav>
                 )}
             </div>
         </div>
     );
 };
 
-export default Notifications; 
+export default Notifications;

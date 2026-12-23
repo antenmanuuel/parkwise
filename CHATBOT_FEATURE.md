@@ -2,13 +2,13 @@
 
 ## Overview
 
-The SBU Parking Assistant is an **AI-powered chatbot** integrated into the P4SBU parking management system. Powered by **Google's Gemini 2.5 Flash** model, it provides users with intelligent, context-aware assistance for parking-related questions and tasks through a natural conversational interface.
+The SBU Parking Assistant is an **AI-powered chatbot** integrated into the ParkWise parking management system. Powered by **Google's Gemini 3.8 Flash** model, it provides users with intelligent, context-aware assistance for parking-related questions and tasks through a natural conversational interface.
 
 ## Features
 
 ### 🎯 **Core Capabilities**
 
-- **AI-Powered Responses**: Uses Google Gemini 2.5 Flash for intelligent, natural conversations
+- **AI-Powered Responses**: Uses Google Gemini 3.8 Flash for intelligent, natural conversations
 - **Real-time Parking Information**: Get live availability data for all campus lots
 - **Personalized Responses**: Tailored answers based on user profile and history
 - **Quick Actions**: One-click access to common tasks
@@ -33,9 +33,9 @@ The SBU Parking Assistant is an **AI-powered chatbot** integrated into the P4SBU
 
 ## AI Integration
 
-### Google Gemini 2.5 Flash
+### Google Gemini 3.8 Flash
 
-The chatbot leverages **Google's Gemini 2.5 Flash** model for intelligent responses:
+The chatbot leverages **Google's Gemini 3.8 Flash** model for intelligent responses:
 
 - **Natural Language Understanding**: Processes user queries in natural language
 - **Context-Aware Responses**: Uses real-time parking data and user information
@@ -338,4 +338,4 @@ When contributing to the chatbot:
 
 ## License
 
-This chatbot feature is part of the P4SBU project and follows the same MIT license.
+This chatbot feature is part of the ParkWise project and follows the same MIT license.

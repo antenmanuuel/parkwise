@@ -95,7 +95,7 @@ router.post('/register', async (req, res) => {
             user: newUser._id,
             activity_type: 'account_created',
             description: 'Account created',
-            details: userType === 'visitor' ? `Welcome to P4SBU (Visitor) - Assigned ID: ${finalSbuId}` : 'Welcome to P4SBU',
+            details: userType === 'visitor' ? `Welcome to ParkWise (Visitor) - Assigned ID: ${finalSbuId}` : 'Welcome to ParkWise',
             ip_address: req.ip,
             user_agent: req.headers['user-agent']
         });

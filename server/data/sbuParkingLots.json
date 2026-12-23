@@ -1,0 +1,4077 @@
+[
+  {
+    "lotId": "SBU-LOT-1",
+    "name": "Lot 1",
+    "address": "100 Circle Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Zone 5 Residential Permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.916622,
+      "longitude": -73.116937
+    },
+    "totalSpaces": 359,
+    "availableSpaces": 359,
+    "permitTypes": [
+      "Faculty/Staff Red Zone",
+      "Resident Zone 5"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-2",
+    "name": "Lot 2",
+    "address": "250 Circle Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Student Commuter Core permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.91725,
+      "longitude": -73.118408
+    },
+    "totalSpaces": 227,
+    "availableSpaces": 227,
+    "permitTypes": [
+      "Commuter Core",
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 135,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-3",
+    "name": "Lot 3",
+    "address": "Stadium Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Student Commuter Core permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.918437,
+      "longitude": -73.122341
+    },
+    "totalSpaces": 568,
+    "availableSpaces": 568,
+    "permitTypes": [
+      "Commuter Core",
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 135,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": true,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 2,
+      "available": 2
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-4",
+    "name": "Lot 4",
+    "address": "Stadium Road, Stony Brook, New York 11790, United States",
+    "description": "Visitor parking lots are enforced from 7am-7pm, Monday through Friday. Visitors will pay at a pay station located at the lot. Individuals will need to know their license plate information to make payment. The pay stations accept credit cards only. Visitor pay-by-plate: $2.50/hr, $17.50 daily max. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.917843,
+      "longitude": -73.122268
+    },
+    "totalSpaces": 74,
+    "availableSpaces": 74,
+    "permitTypes": [
+      "Visitor"
+    ],
+    "hourlyRate": 2.5,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 74,
+      "available": 74
+    }
+  },
+  {
+    "lotId": "SBU-LOT-5",
+    "name": "Lot 5",
+    "address": "Circle Road, Stony Brook, New York 11790, United States",
+    "description": "Visitor parking lots are enforced from 7am-7pm, Monday through Friday. Visitors will pay at a pay station located at the lot. Individuals will need to know their license plate information to make payment. The pay stations accept credit cards only. Visitor section: $5 flat per day. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.920911,
+      "longitude": -73.127687
+    },
+    "totalSpaces": 43,
+    "availableSpaces": 43,
+    "permitTypes": [
+      "Commuter Perimeter",
+      "Visitor"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 43,
+      "available": 43
+    }
+  },
+  {
+    "lotId": "SBU-LOT-5A",
+    "name": "Lot 5A",
+    "address": "23 Salem Drive, Stony Brook, New York 11790, United States",
+    "description": "Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.923707,
+      "longitude": -73.124222
+    },
+    "totalSpaces": 93,
+    "availableSpaces": 93,
+    "permitTypes": [
+      "Commuter Perimeter"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-5B",
+    "name": "Lot 5B",
+    "address": "Circle Road, Stony Brook, New York 11790, United States",
+    "description": "Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.922108,
+      "longitude": -73.126501
+    },
+    "totalSpaces": 157,
+    "availableSpaces": 157,
+    "permitTypes": [
+      "Commuter Perimeter"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-6A",
+    "name": "Lot 6A",
+    "address": "Circle Road, Stony Brook, New York 11790, United States",
+    "description": "Student Commuter Core permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.918487,
+      "longitude": -73.127863
+    },
+    "totalSpaces": 322,
+    "availableSpaces": 322,
+    "permitTypes": [
+      "Commuter Core"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 135,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-6B",
+    "name": "Lot 6B",
+    "address": "100 Gymnasium Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.918145,
+      "longitude": -73.127314
+    },
+    "totalSpaces": 115,
+    "availableSpaces": 115,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-7",
+    "name": "Lot 7",
+    "address": "100 Gymnasium Road, Stony Brook, New York 11790, United States",
+    "description": "Visitor parking lots are enforced from 7am-7pm, Monday through Friday. Visitors will pay at a pay station located at the lot. Individuals will need to know their license plate information to make payment. The pay stations accept credit cards only. Visitor pay-by-plate: $2.50/hr, $17.50 daily max. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.917482,
+      "longitude": -73.126814
+    },
+    "totalSpaces": 178,
+    "availableSpaces": 178,
+    "permitTypes": [
+      "Visitor"
+    ],
+    "hourlyRate": 2.5,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": true,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 2,
+      "available": 2
+    },
+    "meteredSpaces": {
+      "total": 178,
+      "available": 178
+    }
+  },
+  {
+    "lotId": "SBU-LOT-9",
+    "name": "Lot 9",
+    "address": "100 Gymnasium Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.916576,
+      "longitude": -73.128362
+    },
+    "totalSpaces": 115,
+    "availableSpaces": 115,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-10",
+    "name": "Lot 10",
+    "address": "100 North Country Road, Stony Brook, New York 11790, United States",
+    "description": "Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.915451,
+      "longitude": -73.126988
+    },
+    "totalSpaces": 51,
+    "availableSpaces": 51,
+    "permitTypes": [
+      "Reserved"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-11",
+    "name": "Lot 11",
+    "address": "100 North Country Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required. This area is restricted to assigned permit holders 24/7. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.915137,
+      "longitude": -73.126931
+    },
+    "totalSpaces": 125,
+    "availableSpaces": 125,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-12",
+    "name": "Lot 12",
+    "address": "John S. Toll Drive, Stony Brook, New York 11790, United States",
+    "description": "Visitor parking lots are enforced from 7am-7pm, Monday through Friday. Visitors will pay at a pay station located at the lot. Individuals will need to know their license plate information to make payment. The pay stations accept credit cards only. Visitor pay-by-plate: $2.50/hr, $17.50 daily max. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.914747,
+      "longitude": -73.127942
+    },
+    "totalSpaces": 74,
+    "availableSpaces": 74,
+    "permitTypes": [
+      "Visitor"
+    ],
+    "hourlyRate": 2.5,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 74,
+      "available": 74
+    }
+  },
+  {
+    "lotId": "SBU-LOT-13",
+    "name": "Lot 13",
+    "address": "Campus Drive, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.914303,
+      "longitude": -73.12753
+    },
+    "totalSpaces": 493,
+    "availableSpaces": 493,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-13A",
+    "name": "Lot 13A",
+    "address": "Campus Drive, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.914453,
+      "longitude": -73.125558
+    },
+    "totalSpaces": 59,
+    "availableSpaces": 59,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": true,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 2,
+      "available": 2
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-14A",
+    "name": "Lot 14A",
+    "address": "100 Gymnasium Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required. This area is restricted to assigned permit holders 24/7. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.916028,
+      "longitude": -73.129814
+    },
+    "totalSpaces": 40,
+    "availableSpaces": 40,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-14B",
+    "name": "Lot 14B",
+    "address": "John S. Toll Drive, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required. This area is restricted to assigned permit holders 24/7. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.915227,
+      "longitude": -73.12925
+    },
+    "totalSpaces": 95,
+    "availableSpaces": 95,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-15",
+    "name": "Lot 15",
+    "address": "Kelly Drive, Stony Brook, New York 11790, United States",
+    "description": "Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.915308,
+      "longitude": -73.131799
+    },
+    "totalSpaces": 154,
+    "availableSpaces": 154,
+    "permitTypes": [
+      "Resident Zone 1"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-16A",
+    "name": "Lot 16A",
+    "address": "100 Nicolls Rd, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required. This area is restricted to assigned permit holders 24/7. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.913316,
+      "longitude": -73.126455
+    },
+    "totalSpaces": 49,
+    "availableSpaces": 49,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-16B",
+    "name": "Lot 16B",
+    "address": "100 Nicolls Rd, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required. This area is restricted to assigned permit holders 24/7. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.912735,
+      "longitude": -73.126669
+    },
+    "totalSpaces": 47,
+    "availableSpaces": 47,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-17",
+    "name": "Lot 17",
+    "address": "Roosevelt Drive, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.911804,
+      "longitude": -73.128587
+    },
+    "totalSpaces": 92,
+    "availableSpaces": 92,
+    "permitTypes": [
+      "Faculty/Staff Red Zone",
+      "Resident Zone 1"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-18",
+    "name": "Lot 18",
+    "address": "500 Circle Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.912134,
+      "longitude": -73.126608
+    },
+    "totalSpaces": 109,
+    "availableSpaces": 109,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": true,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 2,
+      "available": 2
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-19",
+    "name": "Lot 19",
+    "address": "Engineering Drive, Stony Brook, New York 11790, United States",
+    "description": "Visitor parking lots are enforced from 7am-7pm, Monday through Friday. Visitors will pay at a pay station located at the lot. Individuals will need to know their license plate information to make payment. The pay stations accept credit cards only. Visitor pay-by-plate: $2.50/hr, $17.50 daily max. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.913546,
+      "longitude": -73.123355
+    },
+    "totalSpaces": 44,
+    "availableSpaces": 44,
+    "permitTypes": [
+      "Visitor"
+    ],
+    "hourlyRate": 2.5,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 44,
+      "available": 44
+    }
+  },
+  {
+    "lotId": "SBU-LOT-20",
+    "name": "Lot 20",
+    "address": "Engineering Drive, Stony Brook, New York 11790, United States",
+    "description": "Visitor parking lots are enforced from 7am-7pm, Monday through Friday. Visitors will pay at a pay station located at the lot. Individuals will need to know their license plate information to make payment. The pay stations accept credit cards only. Visitor pay-by-plate: $2.50/hr, $17.50 daily max. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.911272,
+      "longitude": -73.125571
+    },
+    "totalSpaces": 43,
+    "availableSpaces": 43,
+    "permitTypes": [
+      "Visitor"
+    ],
+    "hourlyRate": 2.5,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 43,
+      "available": 43
+    }
+  },
+  {
+    "lotId": "SBU-LOT-21B",
+    "name": "Lot 21B",
+    "address": "Tabler Drive, Stony Brook, New York 11790, United States",
+    "description": "Zone 3 Residential Permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.908851,
+      "longitude": -73.125973
+    },
+    "totalSpaces": 58,
+    "availableSpaces": 58,
+    "permitTypes": [
+      "Resident Zone 3"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-21C",
+    "name": "Lot 21C",
+    "address": "Tabler Drive, Stony Brook, New York 11790, United States",
+    "description": "Zone 3 Residential Permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.908575,
+      "longitude": -73.12644
+    },
+    "totalSpaces": 55,
+    "availableSpaces": 55,
+    "permitTypes": [
+      "Resident Zone 3"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-21D",
+    "name": "Lot 21D",
+    "address": "Tabler Drive, Stony Brook, New York 11790, United States",
+    "description": "Zone 3 Residential Permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.908393,
+      "longitude": -73.127088
+    },
+    "totalSpaces": 53,
+    "availableSpaces": 53,
+    "permitTypes": [
+      "Resident Zone 3"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-21E",
+    "name": "Lot 21E",
+    "address": "Tabler Drive, Stony Brook, New York 11790, United States",
+    "description": "Zone 3 Residential Permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.908661,
+      "longitude": -73.128116
+    },
+    "totalSpaces": 50,
+    "availableSpaces": 50,
+    "permitTypes": [
+      "Resident Zone 3"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-21F",
+    "name": "Lot 21F",
+    "address": "Tabler Drive, Stony Brook, New York 11790, United States",
+    "description": "Zone 3 Residential Permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.910159,
+      "longitude": -73.128824
+    },
+    "totalSpaces": 34,
+    "availableSpaces": 34,
+    "permitTypes": [
+      "Resident Zone 3"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-21G",
+    "name": "Lot 21G",
+    "address": "Tabler Drive, Stony Brook, New York 11790, United States",
+    "description": "Zone 3 Residential Permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.910224,
+      "longitude": -73.125815
+    },
+    "totalSpaces": 52,
+    "availableSpaces": 52,
+    "permitTypes": [
+      "Resident Zone 3"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-22",
+    "name": "Lot 22",
+    "address": "Tabler Drive, Stony Brook, New York 11790, United States",
+    "description": "Visitor parking lots are enforced from 7am-7pm, Monday through Friday. Visitors will pay at a pay station located at the lot. Individuals will need to know their license plate information to make payment. The pay stations accept credit cards only. Visitor pay-by-plate: $2.50/hr, $17.50 daily max. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.90976,
+      "longitude": -73.124944
+    },
+    "totalSpaces": 35,
+    "availableSpaces": 35,
+    "permitTypes": [
+      "Visitor"
+    ],
+    "hourlyRate": 2.5,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": true,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 2,
+      "available": 2
+    },
+    "meteredSpaces": {
+      "total": 35,
+      "available": 35
+    }
+  },
+  {
+    "lotId": "SBU-LOT-23",
+    "name": "Lot 23",
+    "address": "Tabler Drive, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Zone 4 Residential Permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.909208,
+      "longitude": -73.124745
+    },
+    "totalSpaces": 263,
+    "availableSpaces": 263,
+    "permitTypes": [
+      "Faculty/Staff Red Zone",
+      "Resident Zone 4"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-24",
+    "name": "Lot 24",
+    "address": "600 Circle Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.910311,
+      "longitude": -73.122504
+    },
+    "totalSpaces": 104,
+    "availableSpaces": 104,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-25",
+    "name": "Lot 25",
+    "address": "Lake Drive, Stony Brook, New York 11790, United States",
+    "description": "Life Sciences 2 permit required 24/7. Visitor parking lots are enforced from 7am-7pm, Monday through Friday. Visitors will pay at a pay station located at the lot. Individuals will need to know their license plate information to make payment. The pay stations accept credit cards only. Visitor pay-by-plate: $2.50/hr, $17.50 daily max. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.9115,
+      "longitude": -73.121149
+    },
+    "totalSpaces": 56,
+    "availableSpaces": 56,
+    "permitTypes": [
+      "Life Sciences 2",
+      "Visitor"
+    ],
+    "hourlyRate": 2.5,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": true,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 2,
+      "available": 2
+    },
+    "meteredSpaces": {
+      "total": 56,
+      "available": 56
+    }
+  },
+  {
+    "lotId": "SBU-LOT-26",
+    "name": "Lot 26",
+    "address": "Circle Road, Stony Brook, New York 11790, United States",
+    "description": "Visitor parking lots are enforced from 7am-7pm, Monday through Friday. Visitors will pay at a pay station located at the lot. Individuals will need to know their license plate information to make payment. The pay stations accept credit cards only. Visitor pay-by-plate: $2.50/hr, $17.50 daily max. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.910917,
+      "longitude": -73.119552
+    },
+    "totalSpaces": 96,
+    "availableSpaces": 96,
+    "permitTypes": [
+      "Visitor"
+    ],
+    "hourlyRate": 2.5,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": true,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 2,
+      "available": 2
+    },
+    "meteredSpaces": {
+      "total": 96,
+      "available": 96
+    }
+  },
+  {
+    "lotId": "SBU-LOT-27",
+    "name": "Lot 27",
+    "address": "Circle Road, Stony Brook, New York 11790, United States",
+    "description": "Life Sciences 1 permit required 24/7. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.910534,
+      "longitude": -73.119282
+    },
+    "totalSpaces": 34,
+    "availableSpaces": 34,
+    "permitTypes": [
+      "Life Sciences 1"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-28",
+    "name": "Lot 28",
+    "address": "10 Circle Road, Stony Brook, New York 11790, United States",
+    "description": "Visitor parking lots are enforced from 7am-7pm, Monday through Friday. Visitors will pay at a pay station located at the lot. Individuals will need to know their license plate information to make payment. The pay stations accept credit cards only. Visitor pay-by-plate: $2.50/hr, $17.50 daily max. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.913694,
+      "longitude": -73.119914
+    },
+    "totalSpaces": 11,
+    "availableSpaces": 11,
+    "permitTypes": [
+      "Visitor"
+    ],
+    "hourlyRate": 2.5,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "19:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 11,
+      "available": 11
+    }
+  },
+  {
+    "lotId": "SBU-LOT-30",
+    "name": "Lot 30",
+    "address": "Marburger Drive, Stony Brook, New York 11790, United States",
+    "description": "Dental Student Reserved Permit required 24/7. Visitor parking lots are enforced from 7am-7pm, Monday through Friday. Visitors will pay at a pay station located at the lot. Individuals will need to know their license plate information to make payment. The pay stations accept credit cards only. Visitor pay-by-plate: $2.50/hr, $17.50 daily max. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.904184,
+      "longitude": -73.120755
+    },
+    "totalSpaces": 34,
+    "availableSpaces": 34,
+    "permitTypes": [
+      "Dental Student Reserved",
+      "Visitor"
+    ],
+    "hourlyRate": 2.5,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 34,
+      "available": 34
+    }
+  },
+  {
+    "lotId": "SBU-LOT-31",
+    "name": "Lot 31",
+    "address": "Marburger Drive, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.904211,
+      "longitude": -73.120283
+    },
+    "totalSpaces": 60,
+    "availableSpaces": 60,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-32",
+    "name": "Lot 32",
+    "address": "145 Endeavour, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.903767,
+      "longitude": -73.118296
+    },
+    "totalSpaces": 78,
+    "availableSpaces": 78,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-33",
+    "name": "Lot 33",
+    "address": "Nicolls Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.90503,
+      "longitude": -73.117707
+    },
+    "totalSpaces": 29,
+    "availableSpaces": 29,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-34",
+    "name": "Lot 34",
+    "address": "Nicolls Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.906164,
+      "longitude": -73.118654
+    },
+    "totalSpaces": 46,
+    "availableSpaces": 46,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-35",
+    "name": "Lot 35",
+    "address": "Nicolls Road, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.906314,
+      "longitude": -73.119657
+    },
+    "totalSpaces": 142,
+    "availableSpaces": 142,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-36",
+    "name": "Lot 36",
+    "address": "Marburger Drive, Stony Brook, New York 11790, United States",
+    "description": "Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.906114,
+      "longitude": -73.121524
+    },
+    "totalSpaces": 20,
+    "availableSpaces": 20,
+    "permitTypes": [
+      "Reserved"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-37",
+    "name": "Lot 37",
+    "address": "Marburger Drive, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.905091,
+      "longitude": -73.120534
+    },
+    "totalSpaces": 27,
+    "availableSpaces": 27,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-37B",
+    "name": "Lot 37B",
+    "address": "Marburger Drive, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required, Monday-Friday 7am-4pm. Outside of the regulated hours, these lots are available for use by other types of permit holders without penalty. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.903121,
+      "longitude": -73.121074
+    },
+    "totalSpaces": 92,
+    "availableSpaces": 92,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-40",
+    "name": "Lot 40",
+    "address": "1449 Stony Brook Road, Stony Brook, New York 11790, United States",
+    "description": "Free satellite lot; shuttle service to campus. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.896669,
+      "longitude": -73.126706
+    },
+    "totalSpaces": 3261,
+    "availableSpaces": 3261,
+    "permitTypes": [
+      "Commuter Perimeter",
+      "Commuter Satellite",
+      "Faculty/Staff Red Zone",
+      "Resident Satellite"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-ADMINISTRATION-GARAGE",
+    "name": "Administration Garage",
+    "address": "100 Nicolls Road, Stony Brook, New York 11790, United States",
+    "description": "Daily visitor parking available. Pay at the pay station located on levels 1 or 2. Monthly faculty/staff permits available. Visitors pay at Level 1/2 pay stations: $4/hr, $28 for 6-24 hours. Space count is an estimate from the garage footprint on the official map (single level); SBU does not publish garage capacity.",
+    "location": {
+      "latitude": 40.91423,
+      "longitude": -73.119607
+    },
+    "totalSpaces": 272,
+    "availableSpaces": 272,
+    "permitTypes": [
+      "Administration Garage",
+      "Visitor"
+    ],
+    "hourlyRate": 4,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": true,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "23:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "23:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "23:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "23:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "18:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 2,
+      "available": 2
+    },
+    "meteredSpaces": {
+      "total": 272,
+      "available": 272
+    }
+  },
+  {
+    "lotId": "SBU-HEALTH-SCIENCES-GARAGE",
+    "name": "Health Sciences Garage",
+    "address": "50 Health Sciences Drive, Stony Brook, New York 11794, United States",
+    "description": "Health Sciences Garage permit required 24/7. Space count is an estimate from the garage footprint on the official map (single level); SBU does not publish garage capacity.",
+    "location": {
+      "latitude": 40.911536,
+      "longitude": -73.115428
+    },
+    "totalSpaces": 1132,
+    "availableSpaces": 1132,
+    "permitTypes": [
+      "Health Sciences Garage"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-HOSPITAL-PARKING-GARAGE",
+    "name": "Hospital Parking Garage",
+    "address": "3 Edmund D. Pellegrino Road, Stony Brook, New York 11794, United States",
+    "description": "Daily parking is available, for a fee, based on an hourly rate. Payments can be made at the kiosk located outside the Hospital Garage Parking Office or at the gate. Monthly visitor passes are available. Visit the information desk in the Hospital Lobby for more information. Hospital Garage permit required for faculty/staff. Visitors: $3/hr up to 3 hours, $10 for 3-24 hours; $35 monthly visitor pass. Space count is an estimate from the garage footprint on the official map (single level); SBU does not publish garage capacity.",
+    "location": {
+      "latitude": 40.907449,
+      "longitude": -73.115989
+    },
+    "totalSpaces": 979,
+    "availableSpaces": 979,
+    "permitTypes": [
+      "Hospital Garage",
+      "Visitor"
+    ],
+    "hourlyRate": 3,
+    "semesterRate": 0,
+    "rateType": "Hourly",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": true,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 979,
+      "available": 979
+    }
+  },
+  {
+    "lotId": "SBU-LAKE-DRIVE",
+    "name": "Lake Drive",
+    "address": "Lake Drive, Stony Brook, New York 11790, United States",
+    "description": "Faculty/staff \"Red Zone\" permit* required. This area is restricted to assigned permit holders 24/7. *All faculty/staff issued permits are eligible to park in Red Zone areas (e.g., garage permits). Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.911533,
+      "longitude": -73.121977
+    },
+    "totalSpaces": 66,
+    "availableSpaces": 66,
+    "permitTypes": [
+      "Faculty/Staff Red Zone"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-A",
+    "name": "Lot A",
+    "address": "3 Edmund D. Pellegrino Road, Stony Brook, New York 11794, United States",
+    "description": "Lot A permit required 24/7. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.90653,
+      "longitude": -73.11353
+    },
+    "totalSpaces": 726,
+    "availableSpaces": 726,
+    "permitTypes": [
+      "Lot A"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-B",
+    "name": "Lot B",
+    "address": "3 Edmund D. Pellegrino Road, Stony Brook, New York 11794, United States",
+    "description": "Daily parking is available for patients only. Lot B/Lot D permit required for faculty/staff. Daily parking for patients only. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.905747,
+      "longitude": -73.114624
+    },
+    "totalSpaces": 203,
+    "availableSpaces": 203,
+    "permitTypes": [
+      "Lot B/D",
+      "Visitor"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-C",
+    "name": "Lot C",
+    "address": "1 Edmund D. Pellegrino Road, Stony Brook, New York 11794, United States",
+    "description": "Lot C permit required 24/7. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.90504,
+      "longitude": -73.115158
+    },
+    "totalSpaces": 46,
+    "availableSpaces": 46,
+    "permitTypes": [
+      "Lot C"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": true
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-D",
+    "name": "Lot D",
+    "address": "1 Edmund D. Pellegrino Road, Stony Brook, New York 11794, United States",
+    "description": "Daily parking is available for patients only. Lot B/Lot D permit required for faculty/staff. Daily parking for patients only. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.905189,
+      "longitude": -73.116342
+    },
+    "totalSpaces": 306,
+    "availableSpaces": 306,
+    "permitTypes": [
+      "Lot B/D",
+      "Visitor"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 0,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": false
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-LOT-F",
+    "name": "Lot F",
+    "address": "700 Health Sciences Drive, Stony Brook, New York 11794, United States",
+    "description": "Zone 6 Residential Permit required, Monday-Friday, 7am-4pm. Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.907251,
+      "longitude": -73.108872
+    },
+    "totalSpaces": 200,
+    "availableSpaces": 200,
+    "permitTypes": [
+      "Resident Zone 6"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  },
+  {
+    "lotId": "SBU-RESIDENT-ZONE-1-LOTS",
+    "name": "Resident Zone 1 Lots",
+    "address": "450 Circle Road, Stony Brook, New York 11790, United States",
+    "description": "Space count is an estimate from the lot outline on the official map (~30 m² per space); SBU does not publish lot capacities.",
+    "location": {
+      "latitude": 40.912275,
+      "longitude": -73.133117
+    },
+    "totalSpaces": 1088,
+    "availableSpaces": 1088,
+    "permitTypes": [
+      "Resident Zone 1"
+    ],
+    "hourlyRate": 0,
+    "semesterRate": 90,
+    "rateType": "Permit-based",
+    "status": "Active",
+    "features": {
+      "isEV": false,
+      "isMetered": false,
+      "isAccessible": true,
+      "isSemesterBased": true
+    },
+    "operatingHours": {
+      "monday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "tuesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "wednesday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "thursday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "friday": {
+        "start": "07:00",
+        "end": "16:00",
+        "isEnforced": true
+      },
+      "saturday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      },
+      "sunday": {
+        "start": "00:00",
+        "end": "23:59",
+        "isEnforced": false
+      }
+    },
+    "evSpaces": {
+      "total": 0,
+      "available": 0
+    },
+    "meteredSpaces": {
+      "total": 0,
+      "available": 0
+    }
+  }
+]

@@ -164,8 +164,8 @@ router.get('/revenue/report/pdf', verifyToken, verifyAdmin, async (req, res) => 
             margin: 50,
             size: 'A4',
             info: {
-                Title: 'P4SBU Revenue Report',
-                Author: 'P4SBU Admin System'
+                Title: 'ParkWise Revenue Report',
+                Author: 'ParkWise Admin System'
             }
         });
 
@@ -190,7 +190,7 @@ router.get('/revenue/report/pdf', verifyToken, verifyAdmin, async (req, res) => 
         doc.rect(0, 0, doc.page.width, 100).fill('#F8FAFC');
 
         // Add content to the PDF - Header
-        doc.font(titleFont).fontSize(28).fillColor(secondaryColor).text('P4SBU Revenue Report', 50, 40, { align: 'center' });
+        doc.font(titleFont).fontSize(28).fillColor(secondaryColor).text('ParkWise Revenue Report', 50, 40, { align: 'center' });
         doc.moveDown(0.5);
         doc.font(bodyFont).fontSize(12).fillColor(darkGray).text(`Generated on: ${new Date().toLocaleString()}`, { align: 'center' });
         doc.moveDown(2);
@@ -312,7 +312,7 @@ router.get('/revenue/report/pdf', verifyToken, verifyAdmin, async (req, res) => 
 
                     // Add page header
                     doc.rect(0, 0, doc.page.width, 40).fill('#F8FAFC');
-                    doc.font(titleFont).fontSize(14).fillColor(secondaryColor).text('P4SBU Revenue Report - Continued', 50, 20, { align: 'center' });
+                    doc.font(titleFont).fontSize(14).fillColor(secondaryColor).text('ParkWise Revenue Report - Continued', 50, 20, { align: 'center' });
 
                     // Reset y position and redraw table headers
                     y = 60;
@@ -382,7 +382,7 @@ router.get('/revenue/report/pdf', verifyToken, verifyAdmin, async (req, res) => 
         doc.rect(0, doc.page.height - 40, doc.page.width, 40).fill('#F8FAFC');
 
         // Footer text
-        doc.text('This report is automatically generated from P4SBU system data.', 50, doc.page.height - 25, {
+        doc.text('This report is automatically generated from ParkWise system data.', 50, doc.page.height - 25, {
             align: 'center',
             width: doc.page.width - 100
         });

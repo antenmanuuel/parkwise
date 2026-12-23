@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { FaMapMarkerAlt, FaClock, FaPlug, FaMoneyBillWave, FaTimes, FaInfoCircle, FaExclamationTriangle, FaArrowLeft, FaCreditCard, FaPlus, FaCheck, FaCar, FaTicketAlt, FaTrash, FaChargingStation, FaFileInvoiceDollar, FaFileDownload } from "react-icons/fa";
 import { AuthService, TicketService, ReservationService, PermitService, UserService, CarService, PaymentMethodService } from "../utils/api";
 import CarForm from "../components/CarForm";
+import { lotCode } from "../utils/lots";
+import Modal from "../components/Modal";
 import StripeProvider from "../components/StripeProvider";
 import StripeCardElement from "../components/StripeCardElement";
 // import EVChargingSimulator from '../components/EVChargingSimulator';
@@ -689,27 +691,6 @@ const StudentDashboard = ({ darkMode }) => {
     setExtendingError(null);
   };
 
-  const getStatusClass = (status) => {
-    switch (status.toLowerCase()) {
-      case "active":
-        return "bg-green-100 text-green-800 border border-green-200";
-      case "inactive":
-        return "bg-gray-100 text-gray-800 border border-gray-200";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800 border border-yellow-200";
-      case "paid":
-        return "bg-green-100 text-green-800 border border-green-200";
-      case "unpaid":
-        return "bg-red-100 text-red-800 border border-red-200";
-      case "upcoming":
-        return "bg-blue-100 text-blue-800 border border-blue-200";
-      case "cancelled":
-        return "bg-red-100 text-red-800 border border-red-200";
-      default:
-        return "bg-gray-100 text-gray-800 border border-gray-200";
-    }
-  };
-
   // Format date and time
   const formatDateTime = (dateString) => {
     const date = new Date(dateString);
@@ -1198,1343 +1179,641 @@ const StudentDashboard = ({ darkMode }) => {
     }
   };
 
+  const t = {
+    heading: darkMode ? 'text-white' : 'text-gray-900',
+    body: darkMode ? 'text-gray-300' : 'text-gray-600',
+    muted: darkMode ? 'text-gray-400' : 'text-gray-500',
+    border: darkMode ? 'border-gray-700' : 'border-gray-200',
+    divide: darkMode ? 'divide-gray-700' : 'divide-gray-200',
+    surface: darkMode ? 'bg-gray-800' : 'bg-white',
+    rowHover: darkMode ? 'hover:bg-gray-700/40' : 'hover:bg-gray-50',
+    link: 'text-sm font-medium text-sbu hover:underline',
+    action: `text-sm font-medium hover:underline ${darkMode ? 'text-gray-200' : 'text-gray-800'}`,
+  };
+
+  const currentUser = AuthService.getCurrentUser();
+  const currentReservations = reservations.filter(reservation =>
+    ['active', 'upcoming', 'pending'].includes(reservation.status.toLowerCase()));
+  const unpaidTickets = tickets.filter(ticket => ticket && !ticket.isPaid);
+  const balanceDue = unpaidTickets.reduce((total, ticket) => total + (ticket.amount || 0), 0);
+  // Show permit-switch transactions together, otherwise just the latest charge
+  const recentBills = billingHistory
+    .filter((bill, index, self) => {
+      const isPermitSwitch = bill.description.includes('Permit Switch') ||
+        (bill.description.includes('Permit') &&
+          self.some(b => b.description.includes('Refund') && b.description.includes('Permit Switch')));
+      return isPermitSwitch || index < 3;
+    })
+    .slice(0, 5);
+
+  const statusPill = (status) => (
+    <span className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium capitalize ${t.border} ${t.body}`}>
+      {status}
+    </span>
+  );
+
+  const sectionHeader = (title, actions) => (
+    <div className="mb-3 flex items-baseline justify-between gap-3">
+      <h2 className={`text-lg font-semibold ${t.heading}`}>{title}</h2>
+      <div className="flex items-baseline gap-4">{actions}</div>
+    </div>
+  );
+
+  const sectionState = (loading, error, emptyText, isEmpty) => {
+    if (loading) return <p className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${t.muted}`}>Loading…</p>;
+    if (error) return <p className={`rounded-md border px-4 py-4 text-sm text-red-600 ${t.border} ${t.surface}`} role="alert">{error}</p>;
+    if (isEmpty) return <p className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${t.muted}`}>{emptyText}</p>;
+    return null;
+  };
+
+  const btn = {
+    primary: 'rounded-md bg-sbu px-4 py-2 text-sm font-medium text-white hover:bg-sbu-dark disabled:cursor-not-allowed disabled:opacity-60',
+    secondary: `rounded-md border px-4 py-2 text-sm font-medium disabled:opacity-60 ${darkMode ? 'border-gray-600 text-gray-200 hover:bg-gray-700' : 'border-gray-300 text-gray-800 hover:bg-gray-50'}`,
+    danger: 'rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60',
+  };
+  const inputClass = `w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sbu/40 ${darkMode ? 'bg-gray-900 text-white border-gray-600' : 'bg-white text-gray-900 border-gray-300'}`;
+
+  // Label/value list used inside the pop-ups
+  const detailRows = (rows) => (
+    <dl className="space-y-2 text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-4">
+          <dt className={t.muted}>{label}</dt>
+          <dd className={`text-right ${t.heading}`}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+
+  const stats = [
+    { label: 'Current reservations', value: currentReservations.length, loading: loadingReservations },
+    { label: 'Active permits', value: activePermits.length, loading: loadingPermits },
+    { label: 'Unpaid citations', value: unpaidTickets.length, loading: loadingTickets },
+    { label: 'Balance due', value: formatCurrency(balanceDue), loading: loadingTickets },
+  ];
+
   return (
-    <div className={`min-h-screen p-6 ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
-      <h1 className={`text-2xl font-bold mb-6 ${darkMode ? 'text-white' : 'text-gray-900'}`}>Dashboard</h1>
-
-      {/* Success Message Toast */}
-      {showSuccessMessage && (
-        <div className="fixed top-20 right-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded z-50 shadow-md flex items-center">
-          <FaInfoCircle className="mr-2" />
-          <span>{successMessage}</span>
-          <button className="ml-4" onClick={() => setShowSuccessMessage(false)}>
-            <FaTimes />
-          </button>
-        </div>
-      )}
-
-      {/* Stats Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div className={`p-6 rounded-lg shadow-sm ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border border-gray-100'}`}>
-          <p className={`text-sm font-medium ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Active Permits</p>
-          {loadingPermits ? (
-            <p className={`text-2xl font-bold mt-1 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>Loading...</p>
-          ) : permitsError ? (
-            <p className="text-sm text-red-500 mt-1">Error loading permits</p>
-          ) : (
-            <p className={`text-2xl font-bold mt-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>{activePermits.length}</p>
-          )}
-        </div>
-        <div className={`p-6 rounded-lg shadow-sm ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border border-gray-100'}`}>
-          <p className={`text-sm font-medium ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Citations</p>
-          {loadingTickets ? (
-            <p className={`text-2xl font-bold mt-1 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>Loading...</p>
-          ) : ticketsError ? (
-            <p className="text-sm text-red-500 mt-1">Error loading citations</p>
-          ) : (
-            <p className={`text-2xl font-bold mt-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>{tickets.length}</p>
-          )}
-        </div>
-        <div className={`p-6 rounded-lg shadow-sm ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border border-gray-100'}`}>
-          <p className={`text-sm font-medium ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Outstanding Balance</p>
-          {loadingTickets ? (
-            <p className={`text-2xl font-bold mt-1 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>Loading...</p>
-          ) : ticketsError ? (
-            <p className="text-sm text-red-500 mt-1">Error loading balance</p>
-          ) : (
-            <p className={`text-2xl font-bold mt-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-              {formatCurrency(
-                tickets
-                  .filter(ticket => ticket && !ticket.isPaid)
-                  .reduce((total, ticket) => total + (ticket.amount || 0), 0)
-              )}
-            </p>
-          )}
-          {/* Add a debug button to force refresh tickets data */}
-          <button
-            onClick={() => {
-              console.log("Current tickets:", tickets);
-              const fetchTickets = async () => {
-                setLoadingTickets(true);
-                try {
-                  const response = await TicketService.getUserTickets();
-                  console.log('Tickets response:', response);
-                  if (response.success) {
-                    const ticketsData = Array.isArray(response.data) ? response.data : [];
-                    console.log('Tickets data processed:', ticketsData);
-                    setTickets(ticketsData);
-                  } else {
-                    setTicketsError(response.error || 'Failed to fetch tickets');
-                  }
-                } catch (error) {
-                  console.error('Error fetching tickets:', error);
-                  setTicketsError('An unexpected error occurred while fetching tickets');
-                } finally {
-                  setLoadingTickets(false);
-                }
-              };
-              fetchTickets();
-            }}
-            className="mt-2 text-xs text-blue-500 hover:text-blue-700"
-          >
-            Refresh
-          </button>
-        </div>
-        <div className={`p-6 rounded-lg shadow-sm ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border border-gray-100'}`}>
-          <p className={`text-sm font-medium ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Active Reservations</p>
-          {loadingReservations ? (
-            <p className={`text-2xl font-bold mt-1 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>Loading...</p>
-          ) : reservationsError ? (
-            <p className="text-sm text-red-500 mt-1">Error loading reservations</p>
-          ) : (
-            <p className={`text-2xl font-bold mt-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-              {reservations.filter(r => r.status.toLowerCase() === 'active').length}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {/* Parking Reservations Section */}
-      <div className={`mt-6 p-6 mb-10 rounded-lg shadow-sm ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border border-gray-100'}`}>
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4">
-          <div className="flex flex-col mb-3 md:mb-0">
-            <h2 className={`text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>My Parking Reservations</h2>
-            <button
-              className={`mt-1 text-sm font-medium flex items-center ${darkMode ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'}`}
-              onClick={() => navigate('/past-reservations')}
-            >
-              View all reservation history <FaArrowLeft className="ml-1 transform rotate-180" />
+    <div className={`min-h-screen ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        {/* Success Message Toast */}
+        {showSuccessMessage && (
+          <div className={`fixed top-20 right-4 z-50 flex items-center gap-3 rounded-md border border-l-4 border-l-sbu px-4 py-3 shadow-md ${t.border} ${t.surface}`} role="status">
+            <span className={`text-sm ${t.heading}`}>{successMessage}</span>
+            <button className={t.muted} onClick={() => setShowSuccessMessage(false)} aria-label="Dismiss">
+              <FaTimes />
             </button>
           </div>
+        )}
+
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>
+              {currentUser?.firstName ? `Hi, ${currentUser.firstName}` : 'Dashboard'}
+            </h1>
+            <p className={`mt-1 ${t.body}`}>Your reservations, permits, vehicles, and payments.</p>
+          </div>
           <button
-            className="flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors text-sm"
+            className="rounded-md bg-sbu px-4 py-2.5 text-sm font-medium text-white hover:bg-sbu-dark"
             onClick={() => navigate('/find-parking')}
           >
-            <FaMapMarkerAlt className="mr-2" />
-            Reserve Parking
+            Reserve parking
           </button>
-        </div>
+        </header>
 
-        {loadingReservations ? (
-          <div className="flex justify-center items-center py-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-700"></div>
-          </div>
-        ) : reservationsError ? (
-          <div className={`p-4 rounded-md ${darkMode ? 'bg-red-900/50 text-red-200' : 'bg-red-50 text-red-800'}`}>
-            <p className="flex items-center">
-              <FaExclamationTriangle className="mr-2 flex-shrink-0" />
-              {reservationsError}
-            </p>
-          </div>
-        ) : reservations.filter(res => ['active', 'upcoming', 'pending'].includes(res.status.toLowerCase())).length === 0 ? (
-          <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>You don't have any active parking reservations.</p>
-        ) : (
-          <div className="space-y-4">
-            {/* Show all active, upcoming, or pending reservations */}
-            {reservations
-              .filter(reservation => ['active', 'upcoming', 'pending'].includes(reservation.status.toLowerCase()))
-              .map((reservation) => {
-                // Calculate the adjusted price for each reservation
-                let calculatedPrice = reservation.price;
+        {/* Stats strip */}
+        <section className={`mb-8 grid grid-cols-2 md:grid-cols-4 rounded-md border ${t.border} ${t.surface}`}>
+          {stats.map((stat, index) => (
+            <div
+              key={stat.label}
+              className={`px-4 py-4 ${t.border} ${index % 2 === 1 ? 'border-l' : ''} ${index >= 2 ? 'border-t md:border-t-0' : ''} ${index === 2 ? 'md:border-l' : ''}`}
+            >
+              <p className={`text-2xl font-semibold tabular-nums ${t.heading}`}>{stat.loading ? '—' : stat.value}</p>
+              <p className={`mt-0.5 text-sm ${t.muted}`}>{stat.label}</p>
+            </div>
+          ))}
+        </section>
 
-                // Ensure we're using hourly rate correctly for metered lots
-                if (reservation.isMetered && reservation.lotId) {
-                  // Create complete reservation data for calculation
-                  const calculationData = {
-                    ...reservation,
-                    startTime: reservation.reservationStart,
-                    endTime: reservation.reservationEnd,
-                    lotId: {
-                      ...reservation.lotId,
-                      hourlyRate: reservation.lotId.hourlyRate || 2.50,
-                      rateType: reservation.lotId.rateType || 'Hourly',
-                      features: {
-                        ...(reservation.lotId.features || {}),
-                        isMetered: true
-                      }
-                    },
-                    totalPrice: reservation.originalPrice
-                  };
-
-                  // Recalculate the adjusted price
-                  calculatedPrice = calculateAdjustedPrice(calculationData);
-                  console.log(`Display price for ${reservation.lotName}: ${calculatedPrice} (original: ${reservation.originalPrice})`);
-                }
-
-                return (
-                  <div
-                    key={reservation.id}
-                    className={`p-4 border rounded-lg ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-100'}`}
-                  >
-                    <div className="flex flex-col md:flex-row justify-between">
-                      <div className="mb-4 md:mb-0">
-                        <div className="flex items-center mb-2">
-                          <FaMapMarkerAlt className={`mr-2 ${darkMode ? 'text-red-400' : 'text-red-600'}`} />
-                          <h3 className={`font-medium ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                            {reservation.lotName} - Spot {reservation.spotNumber}
-                          </h3>
-                        </div>
-
-                        <div className="flex items-center mb-2">
-                          <FaClock className={`mr-2 ${darkMode ? 'text-blue-400' : 'text-blue-600'}`} />
-                          <p className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                            {formatDateTime(reservation.reservationStart)} - {formatDateTime(reservation.reservationEnd)}
-                          </p>
-                        </div>
-
-                        <div className="flex flex-wrap gap-3 mt-3">
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusClass(reservation.status)}`}>
-                            {reservation.status}
-                          </span>
-
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${darkMode ? 'bg-gray-600 text-gray-100' : 'bg-gray-100 text-gray-800'}`}>
-                            <FaClock className="mr-1" /> {calculateDuration(reservation.reservationStart, reservation.reservationEnd)} hours
-                          </span>
-
-                          {reservation.isEV && (
-                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800`}>
-                              <FaPlug className="mr-1" /> EV Charging
-                            </span>
-                          )}
-
-                          {reservation.isMetered && (
-                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800`}>
-                              <FaMoneyBillWave className="mr-1" /> Metered
-                            </span>
-                          )}
-                        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-8 items-start">
+          <div className="min-w-0 space-y-8">
+            {/* Reservations */}
+            <section>
+              {sectionHeader('Reservations', (
+                <button className={t.link} onClick={() => navigate('/past-reservations')}>History</button>
+              ))}
+              {sectionState(loadingReservations, reservationsError, "You don't have any current reservations.", currentReservations.length === 0) || (
+                <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                  {currentReservations.map(reservation => (
+                    <li key={reservation.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
+                      <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-sm bg-sbu px-1 text-xs font-bold text-white" aria-hidden="true">
+                        {lotCode(reservation.lotName)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className={`flex flex-wrap items-center gap-2 text-sm font-medium ${t.heading}`}>
+                          {reservation.lotName}
+                          {statusPill(reservation.status)}
+                        </p>
+                        <p className={`text-sm ${t.body}`}>
+                          {formatDateTime(reservation.reservationStart)} – {formatDateTime(reservation.reservationEnd)}
+                        </p>
+                        <p className={`text-xs ${t.muted}`}>
+                          {[
+                            `${calculateDuration(reservation.reservationStart, reservation.reservationEnd)} hr`,
+                            reservation.spotNumber,
+                            reservation.isMetered && 'Metered',
+                            reservation.isEV && 'EV charging',
+                          ].filter(Boolean).join(' · ')}
+                        </p>
                       </div>
+                      <div className="flex items-center gap-4 sm:pt-0.5">
+                        <button className={t.action} onClick={() => handleViewDetails(reservation)}>Details</button>
+                        <button className={t.action} onClick={() => handleExtendClick(reservation)}>Extend</button>
+                        <button className="text-sm font-medium text-red-600 hover:underline" onClick={() => handleCancelClick(reservation)}>Cancel</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
-                      <div className="flex flex-col space-y-2">
-                        <button
-                          className={`px-4 py-2 rounded text-sm font-medium ${darkMode ? 'bg-gray-600 hover:bg-gray-700 text-white' : 'bg-gray-300 hover:bg-gray-400 text-gray-800'}`}
-                          onClick={() => handleViewDetails(reservation)}
-                        >
-                          View Details
-                        </button>
+            {/* Billing */}
+            <section>
+              {sectionHeader('Recent payments', (
+                <button className={t.link} onClick={() => navigate('/billing')}>All billing</button>
+              ))}
+              {sectionState(loadingBilling, billingError, 'No payments yet.', billingHistory.length === 0) || (
+                <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                  {recentBills.map((bill, index) => (
+                    <li key={index}>
+                      <button
+                        className={`flex w-full items-center gap-4 px-4 py-3 text-left ${t.rowHover}`}
+                        onClick={() => handleViewBillingDetails(bill)}
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className={`block truncate text-sm font-medium ${t.heading}`}>{bill.description}</span>
+                          <span className={`block text-xs ${t.muted}`}>
+                            {bill.date}{bill.priceInfo ? ` · ${bill.priceInfo}` : ''}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className={`block text-sm font-semibold tabular-nums ${bill.description.includes('Refund') ? 'text-green-700' : t.heading}`}>
+                            {bill.amountDisplay}
+                          </span>
+                          <span className={`block text-xs capitalize ${t.muted}`}>{bill.status}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
 
-                        {(reservation.status.toLowerCase() === 'upcoming' || reservation.status.toLowerCase() === 'active' || reservation.status.toLowerCase() === 'pending') && (
-                          <>
-                            <button
-                              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium"
-                              onClick={() => handleExtendClick(reservation)}
-                            >
-                              Extend Time
-                            </button>
-                            <button
-                              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-sm font-medium"
-                              onClick={() => handleCancelClick(reservation)}
-                            >
-                              Cancel
-                            </button>
-                          </>
+          <div className="min-w-0 space-y-8">
+            {/* Permits */}
+            <section>
+              {sectionHeader('Permits', (
+                <button className={t.link} onClick={() => navigate('/past-permits')}>All permits</button>
+              ))}
+              {sectionState(loadingPermits, permitsError, "You don't have an active permit.", activePermits.length === 0) || (
+                <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                  {activePermits.map((permit, index) => (
+                    <li key={index} className="flex items-center justify-between gap-3 px-4 py-3">
+                      <span>
+                        <span className={`block text-sm font-medium ${t.heading}`}>{permit.type}</span>
+                        <span className={`block text-xs ${t.muted}`}>Valid until {permit.validUntil}</span>
+                      </span>
+                      {statusPill(permit.status)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {/* Vehicles */}
+            <section>
+              {sectionHeader('Vehicles', cars.length < 2 && !loadingCars && (
+                <button className={t.link} onClick={() => setShowAddCarModal(true)}>Add vehicle</button>
+              ))}
+              {sectionState(loadingCars, carsError, 'No vehicles yet. Add one to reserve faster.', cars.length === 0) || (
+                <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                  {cars.map(car => (
+                    <li key={car._id} className="px-4 py-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className={`block text-sm font-medium ${t.heading}`}>
+                            {[car.year, car.make, car.model].filter(Boolean).join(' ')}
+                          </span>
+                          <span className={`block text-xs ${t.muted}`}>{[car.color, car.bodyType].filter(Boolean).join(' ')}</span>
+                        </span>
+                        <span className={`shrink-0 rounded border px-2 py-0.5 font-mono text-xs ${t.border} ${t.heading}`}>
+                          {car.plateNumber} · {car.stateProv}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex gap-4">
+                        <button className={t.action} onClick={() => handleEditCar(car)}>Edit</button>
+                        <button className="text-sm font-medium text-red-600 hover:underline" onClick={() => handleDeleteCar(car._id)}>Remove</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {cars.length >= 2 && <p className={`mt-2 text-xs ${t.muted}`}>You can save up to 2 vehicles.</p>}
+            </section>
+
+            {/* Citations */}
+            <section>
+              {sectionHeader('Citations', (
+                <>
+                  <button className={`text-sm hover:underline ${t.muted}`} onClick={refreshTickets}>Refresh</button>
+                  <button className={t.link} onClick={() => navigate('/past-citations')}>All citations</button>
+                </>
+              ))}
+              {sectionState(loadingTickets, ticketsError, 'You have no citations.', tickets.length === 0) || (
+                <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                  {tickets.slice(0, 3).map(ticket => (
+                    <li key={ticket._id} className="flex items-center justify-between gap-3 px-4 py-3">
+                      <span className="min-w-0">
+                        <span className={`block truncate text-sm font-medium ${t.heading}`}>{ticket.name}</span>
+                        <span className={`block text-xs ${t.muted}`}>
+                          {new Date(ticket.date_posted).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · {formatCurrency(ticket.amount)}
+                        </span>
+                      </span>
+                      {ticket.isPaid
+                        ? statusPill('Paid')
+                        : (
+                          <button
+                            onClick={() => handlePayTicket(ticket)}
+                            className="shrink-0 rounded-md bg-sbu px-3 py-1.5 text-sm font-medium text-white hover:bg-sbu-dark"
+                          >
+                            Pay
+                          </button>
                         )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
-        )}
+        </div>
       </div>
 
       {/* View Details Modal */}
-      {showDetailsModal && selectedReservation && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-50 flex items-center justify-center p-4">
-          <div className={`relative w-full max-w-2xl ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'} rounded-lg shadow-xl p-6`}>
-            <button
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
-              onClick={closeAllModals}
-            >
-              <FaTimes size={20} />
-            </button>
-
-            <h3 className="text-xl font-semibold mb-4">Reservation Details</h3>
-
-            <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-              <div>
-                <p className="text-sm font-medium mb-1">Reservation Number</p>
-                <p className={`font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>{selectedReservation.id}</p>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-1">Status</p>
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusClass(selectedReservation.status)}`}>
-                  {selectedReservation.status}
-                </span>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-1">Parking Location</p>
-                <p className={`font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>{selectedReservation.lotName}</p>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-1">Permit Name</p>
-                <p className={`font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>{selectedReservation.spotNumber}</p>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-1">Start Time</p>
-                <p className={`${darkMode ? 'text-white' : 'text-gray-900'}`}>{formatDateTime(selectedReservation.reservationStart)}</p>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-1">End Time</p>
-                <p className={`${darkMode ? 'text-white' : 'text-gray-900'}`}>{formatDateTime(selectedReservation.reservationEnd)}</p>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-1">Duration</p>
-                <p className={`${darkMode ? 'text-white' : 'text-gray-900'}`}>{calculateDuration(selectedReservation.reservationStart, selectedReservation.reservationEnd)} hours</p>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-1">Price</p>
-                <div>
-                  <p className={`font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                    {formatCurrency(selectedReservation.price)}
-                  </p>
-                  {selectedReservation.originalPrice !== undefined &&
-                    selectedReservation.originalPrice !== selectedReservation.price && (
-                      <p className="text-sm text-gray-500">
-                        Original price: <span className="line-through">{formatCurrency(selectedReservation.originalPrice)}</span>
-                        <span className="ml-2 text-green-500">
-                          (Saved {formatCurrency(selectedReservation.originalPrice - selectedReservation.price)})
-                        </span>
-                      </p>
-                    )}
-                </div>
-
-                {/* Add time-based pricing explanation if applicable */}
-                {selectedReservation.lotId && selectedReservation.lotId.rateType === 'Hourly' &&
-                  (selectedReservation.lotId.features?.isMetered || selectedReservation.lotName?.toLowerCase().includes('metered')) && (
-                    <div className={`mt-2 p-3 rounded-lg text-sm ${darkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                      <h4 className="font-medium mb-1">Time-Based Pricing Applied</h4>
-                      <p>Metered lots only charge between 7am-7pm on weekdays.</p>
-
-                      {/* Calculate and show billable hours */}
-                      {(() => {
-                        const startTime = new Date(selectedReservation.startTime);
-                        const endTime = new Date(selectedReservation.endTime);
-                        const isWeekend = startTime.getDay() === 0 || startTime.getDay() === 6;
-
-                        if (isWeekend) {
-                          return <p className="text-green-500 mt-1">Free on weekends.</p>;
-                        }
-
-                        const startHour = startTime.getHours();
-                        const endHour = endTime.getHours();
-
-                        // Early morning or evening
-                        if ((startHour < 7 && endHour < 7) || (startHour >= 19 && endHour >= 19)) {
-                          return <p className="text-green-500 mt-1">Free: Outside billable hours (7am-7pm).</p>;
-                        }
-
-                        // Calculate billable hours
-                        const startTimeDecimal = startHour + (startTime.getMinutes() / 60);
-                        const endTimeDecimal = endHour + (endTime.getMinutes() / 60);
-                        const billableStart = Math.max(startTimeDecimal, 7.0);
-                        const billableEnd = Math.min(endTimeDecimal, 19.0);
-                        let billableHours = 0;
-
-                        if (billableEnd > billableStart) {
-                          billableHours = billableEnd - billableStart;
-                        }
-
-                        // Calculate adjusted price
-                        const adjustedPrice = billableHours * selectedReservation.lotId.hourlyRate;
-
-                        return (
-                          <div className="mt-1">
-                            <p>Billable hours: <span className="font-medium">{billableHours.toFixed(1)} hours</span> (7am-7pm only)</p>
-                            {startHour < 7 && <p className="text-green-500">• Free before 7:00 AM</p>}
-                            {endHour >= 19 && <p className="text-green-500">• Free after 7:00 PM</p>}
-                            <p>Rate: ${selectedReservation.hourlyRate}/hour</p>
-                            <p className="mt-2 font-medium">Total Adjusted Price: {formatCurrency(adjustedPrice)}</p>
-                            {selectedReservation.originalPrice && adjustedPrice < selectedReservation.originalPrice && (
-                              <p className="text-green-500">You saved {formatCurrency(selectedReservation.originalPrice - adjustedPrice)} due to time-based pricing.</p>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  )}
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-1">Features</p>
-                <div className="flex flex-wrap gap-2 mt-1">
-                  {selectedReservation.isEV && (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                      <FaPlug className="mr-1" /> EV Charging
-                    </span>
-                  )}
-                  {selectedReservation.isMetered && (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                      <FaMoneyBillWave className="mr-1" /> Metered
-                    </span>
-                  )}
-                  {!selectedReservation.isMetered && !selectedReservation.isEV && (
-                    <span className="text-sm text-gray-500">No special features</span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Add EV Charging Simulator if this is an EV charging reservation */}
-            {/* Commented out EV Simulator UI
-            {(selectedReservation.isEVCharging || (selectedReservation.isEV && selectedReservation.status === 'active')) && (
-              <div className="mt-6">
-                <h4 className={`font-semibold mb-3 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                  <FaChargingStation className="inline mr-2" /> EV Charging Controls
-                </h4>
-                <EVChargingSimulator reservationId={selectedReservation.id} darkMode={darkMode} />
-              </div>
+      {showDetailsModal && selectedReservation && (() => {
+        const isCurrent = ['upcoming', 'active', 'pending'].includes(selectedReservation.status.toLowerCase());
+        const priceChanged = selectedReservation.originalPrice !== undefined && selectedReservation.originalPrice !== selectedReservation.price;
+        return (
+          <Modal
+            title="Reservation details"
+            onClose={closeAllModals}
+            darkMode={darkMode}
+            footer={(
+              <>
+                {isCurrent && (
+                  <button className={btn.danger} onClick={() => { setShowDetailsModal(false); handleCancelClick(selectedReservation); }}>
+                    Cancel reservation
+                  </button>
+                )}
+                {isCurrent && (
+                  <button className={btn.secondary} onClick={() => { setShowDetailsModal(false); handleExtendClick(selectedReservation); }}>
+                    Extend
+                  </button>
+                )}
+                <button className={btn.primary} onClick={closeAllModals}>Done</button>
+              </>
             )}
-            */}
-
-            <div className="mt-6 flex justify-end space-x-3">
-              {(selectedReservation.status.toLowerCase() === 'upcoming' || selectedReservation.status.toLowerCase() === 'active' || selectedReservation.status.toLowerCase() === 'pending') && (
-                <>
-                  <button
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium"
-                    onClick={() => {
-                      setShowDetailsModal(false);
-                      handleExtendClick(selectedReservation);
-                    }}
-                  >
-                    Extend Time
-                  </button>
-                  <button
-                    className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-sm font-medium"
-                    onClick={() => {
-                      setShowDetailsModal(false);
-                      handleCancelClick(selectedReservation);
-                    }}
-                  >
-                    Cancel Reservation
-                  </button>
-                </>
-              )}
-
-              <button
-                className={`px-4 py-2 rounded-lg font-medium text-sm ${darkMode ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800'}`}
-                onClick={closeAllModals}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          >
+            {detailRows([
+              ['Reservation', <span className="font-mono">{selectedReservation.id}</span>],
+              ['Status', statusPill(selectedReservation.status)],
+              ['Lot', selectedReservation.lotName],
+              ['Permit', selectedReservation.spotNumber],
+              ['Arrive', formatDateTime(selectedReservation.reservationStart)],
+              ['Leave', formatDateTime(selectedReservation.reservationEnd)],
+              ['Duration', `${calculateDuration(selectedReservation.reservationStart, selectedReservation.reservationEnd)} hours`],
+              ['Features', [selectedReservation.isMetered && 'Metered', selectedReservation.isEV && 'EV charging'].filter(Boolean).join(' · ') || 'Standard parking'],
+              ['Price', (
+                <span>
+                  {formatCurrency(selectedReservation.price)}
+                  {priceChanged && <span className={`ml-2 line-through ${t.muted}`}>{formatCurrency(selectedReservation.originalPrice)}</span>}
+                </span>
+              )],
+            ])}
+            {selectedReservation.isMetered && (
+              <p className={`mt-3 text-xs ${t.muted}`}>Metered lots only charge between 7 AM and 7 PM on weekdays and are free on weekends.</p>
+            )}
+          </Modal>
+        );
+      })()}
 
       {/* Cancel Reservation Modal */}
       {showCancelModal && selectedReservation && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-50 flex items-center justify-center p-4">
-          <div className={`relative w-full max-w-md ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'} rounded-lg shadow-xl p-6`}>
-            <button
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
-              onClick={closeAllModals}
-            >
-              <FaTimes size={20} />
-            </button>
-
-            <div className="flex items-center mb-4 text-red-500">
-              <FaExclamationTriangle size={24} className="mr-2" />
-              <h3 className="text-xl font-semibold">Cancel Reservation</h3>
-            </div>
-
-            <p className={`mb-4 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-              Are you sure you want to cancel your reservation at {selectedReservation.lotName} ({selectedReservation.spotNumber}) on {formatDateTime(selectedReservation.reservationStart).split(',')[0]}?
-            </p>
-
-            <div className="mb-6">
-              <label className={`block mb-2 text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                Reason for cancellation (optional)
-              </label>
-              <textarea
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                className={`w-full px-3 py-2 rounded-lg border ${darkMode ? 'bg-gray-700 text-white border-gray-600' : 'bg-white text-gray-900 border-gray-300'} focus:outline-none`}
-                rows="3"
-                placeholder="Please provide a reason for cancelling..."
-              ></textarea>
-            </div>
-
-            <div className={`mb-6 p-3 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-              <p className={`text-sm font-medium mb-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>Cancellation Policy</p>
-              <p className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                Cancellations made at least 24 hours before the reservation start time receive a full refund. Later cancellations may be subject to a cancellation fee.
-              </p>
-            </div>
-
-            <div className="flex justify-end space-x-3">
-              <button
-                className={`px-4 py-2 rounded-lg font-medium text-sm ${darkMode ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800'}`}
-                onClick={closeAllModals}
-                disabled={isProcessingPayment}
-              >
-                Keep Reservation
+        <Modal
+          title="Cancel reservation?"
+          onClose={closeAllModals}
+          darkMode={darkMode}
+          footer={(
+            <>
+              <button className={btn.secondary} onClick={closeAllModals} disabled={isProcessingPayment}>Keep reservation</button>
+              <button className={btn.danger} onClick={handleCancelReservation} disabled={isProcessingPayment}>
+                {isProcessingPayment ? 'Cancelling…' : 'Cancel reservation'}
               </button>
-              <button
-                className={`px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium flex items-center justify-center ${isProcessingPayment ? 'opacity-75 cursor-not-allowed' : ''}`}
-                onClick={handleCancelReservation}
-                disabled={isProcessingPayment}
-              >
-                {isProcessingPayment ? (
-                  <>
-                    <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2"></div>
-                    Processing...
-                  </>
-                ) : (
-                  'Yes, Cancel Reservation'
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
+            </>
+          )}
+        >
+          <p className={`text-sm ${t.body}`}>
+            Your reservation at <span className={`font-medium ${t.heading}`}>{selectedReservation.lotName}</span> on {formatDateTime(selectedReservation.reservationStart)} will be released.
+          </p>
+          <p className={`mt-3 text-sm ${t.body}`}>
+            Card payments for the reservation are refunded automatically. If this booking included a permit purchase, the permit stays active and isn't refunded.
+          </p>
+          <label htmlFor="cancel-reason" className={`mt-4 mb-1.5 block text-sm font-medium ${t.heading}`}>
+            Reason <span className={`font-normal ${t.muted}`}>(optional)</span>
+          </label>
+          <textarea
+            id="cancel-reason"
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            className={inputClass}
+            rows="3"
+          />
+        </Modal>
       )}
 
       {/* Extend Reservation Modal */}
-      {showExtendModal && selectedReservation && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-50 flex items-center justify-center p-4">
-          <div className={`relative w-full max-w-md ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'} rounded-lg shadow-xl p-6`}>
-            <button
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
-              onClick={closeAllModals}
-            >
-              <FaTimes size={20} />
-            </button>
-
-            <div className="flex items-center mb-4 text-blue-500">
-              <FaClock size={24} className="mr-2" />
-              <h3 className="text-xl font-semibold">Extend Reservation Time</h3>
-            </div>
-
-            <p className={`mb-4 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-              You are extending your reservation at {selectedReservation.lotName} ({selectedReservation.spotNumber}).
-            </p>
-
-            <div className="mb-6">
-              <label className={`block mb-2 text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                Current end time
-              </label>
-              <p className={`mb-4 font-medium ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                {formatDateTime(selectedReservation.reservationEnd)}
-              </p>
-
-              <label className={`block mb-2 text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                Additional hours
-              </label>
-              <div className="flex items-center">
-                <button
-                  className={`px-4 py-2 ${darkMode ? 'bg-gray-700' : 'bg-gray-200'} rounded-l-lg font-bold`}
-                  onClick={() => setAdditionalHours(Math.max(1, additionalHours - 1))}
-                >
-                  -
+      {showExtendModal && selectedReservation && (() => {
+        const lot = selectedReservation.lotId || {};
+        const isHourly = lot.rateType === 'Hourly';
+        const hourlyRate = Number(lot.hourlyRate || 0);
+        const newEnd = new Date(new Date(selectedReservation.reservationEnd).getTime() + additionalHours * 60 * 60 * 1000);
+        return (
+          <Modal
+            title="Extend reservation"
+            onClose={closeAllModals}
+            darkMode={darkMode}
+            footer={(
+              <>
+                <button className={btn.secondary} onClick={closeAllModals} disabled={isProcessingPayment}>Cancel</button>
+                <button className={btn.primary} onClick={handleExtendReservation} disabled={isProcessingPayment}>
+                  {isProcessingPayment ? 'Extending…' : `Extend ${additionalHours} hr`}
                 </button>
-                <input
-                  type="number"
-                  min="1"
-                  max="24"
-                  value={additionalHours}
-                  onChange={(e) => setAdditionalHours(Math.max(1, Math.min(24, parseInt(e.target.value) || 1)))}
-                  className={`w-16 text-center py-2 ${darkMode ? 'bg-gray-700 text-white border-gray-600' : 'bg-white text-gray-900 border-gray-300'} border`}
-                />
-                <button
-                  className={`px-4 py-2 ${darkMode ? 'bg-gray-700' : 'bg-gray-200'} rounded-r-lg font-bold`}
-                  onClick={() => setAdditionalHours(Math.min(24, additionalHours + 1))}
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            <div className="mb-6">
-              <p className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>New end time</p>
-              <p className={`font-medium text-green-500`}>
-                {formatDateTime(new Date(new Date(selectedReservation.reservationEnd).getTime() + (additionalHours * 60 * 60 * 1000)))}
-              </p>
-            </div>
-
-            {/* Only show pricing info if available */}
-            {selectedReservation.rateType && (
-              <div className="mb-6">
-                <p className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>Pricing</p>
-                {selectedReservation.rateType.toLowerCase() === 'hourly' ? (
-                  // For hourly rate lots
-                  <p className={`${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                    Your hourly rate is ${selectedReservation.hourlyRate?.toFixed(2) || '0.00'}/hour.
-                    <br />
-                    {selectedReservation.isMetered ? (
-                      (() => {
-                        // Calculate the new end time
-                        const currentEndTime = new Date(selectedReservation.reservationEnd);
-                        const newEndTime = new Date(currentEndTime.getTime() + (additionalHours * 60 * 60 * 1000));
-                        const isAfter7PM = newEndTime.getHours() >= 19; // 7PM = 19:00
-
-                        // Check if current time is after 4PM (for permit holders)
-                        const currentTime = new Date();
-                        const isAfter4PM = currentTime.getHours() >= 16; // 4PM = 16:00
-
-                        // If user has active permits and we're after 4PM
-                        const hasPermitAndAfter4PM = activePermits.length > 0 && isAfter4PM;
-
-                        if (hasPermitAndAfter4PM) {
-                          return (
-                            <>
-                              <span className="font-medium text-green-500">Free extension after 4PM with permit!</span><br />
-                              <span className="text-xs">Permit holders get free access after 4PM</span><br />
-                              Hourly cost: ${((selectedReservation.hourlyRate || 0) * additionalHours).toFixed(2)}<br />
-                              <span className="font-medium text-green-500">Estimated total cost: $0.00</span>
-                            </>
-                          );
-                        } else if (isAfter7PM) {
-                          return (
-                            <>
-                              <span className="font-medium text-green-500">Free extension after 7PM!</span><br />
-                              <span className="text-xs">Metered parking is free after 7PM</span><br />
-                              <span className="font-medium text-green-500">Estimated total cost: $0.00</span>
-                            </>
-                          );
-                        } else {
-                          return (
-                            <>
-                              <span className="font-medium text-amber-500">Extension fee: $2.50</span><br />
-                              Hourly cost: ${((selectedReservation.hourlyRate || 0) * additionalHours).toFixed(2)}<br />
-                              Estimated total cost: ${(((selectedReservation.hourlyRate || 0) * additionalHours) + 2.50).toFixed(2)}
-                            </>
-                          );
-                        }
-                      })()
-                    ) : (
-                      <>
-                        {/* Check if user has permits and it's after 4PM */}
-                        {(() => {
-                          const currentTime = new Date();
-                          const isAfter4PM = currentTime.getHours() >= 16; // 4PM = 16:00
-                          const hasPermitAndAfter4PM = activePermits.length > 0 && isAfter4PM;
-
-                          if (hasPermitAndAfter4PM) {
-                            return (
-                              <>
-                                <span className="font-medium text-green-500">Free extension after 4PM with permit!</span><br />
-                                <span className="text-xs">Permit holders get free access after 4PM</span><br />
-                                <span className="font-medium text-green-500">Estimated total cost: $0.00</span>
-                              </>
-                            );
-                          } else {
-                            return (
-                              <>
-                                Estimated additional cost: ${((selectedReservation.hourlyRate || 0) * additionalHours).toFixed(2)}
-                              </>
-                            );
-                          }
-                        })()}
-                      </>
-                    )}
-                  </p>
-                ) : (
-                  // For semester-based/permit-based lots
-                  <p className={`${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                    <span className="text-green-500 font-medium">No additional cost</span> - This is a semester/permit-based lot
-                    with fixed pricing for the term.
-                  </p>
-                )}
-              </div>
+              </>
             )}
+          >
+            <p className={`text-sm ${t.body}`}>{selectedReservation.lotName} · currently ends {formatDateTime(selectedReservation.reservationEnd)}</p>
 
-            {extendingError && (
-              <div className={`p-3 mb-4 rounded-md ${darkMode ? 'bg-red-900/20 text-red-200' : 'bg-red-50 text-red-800'}`}>
-                <p>{extendingError}</p>
-              </div>
-            )}
-
-            <div className="flex justify-end space-x-3">
+            <label htmlFor="extend-hours" className={`mt-4 mb-1.5 block text-sm font-medium ${t.heading}`}>Additional hours</label>
+            <div className={`inline-flex items-stretch rounded-md border ${t.border}`}>
               <button
-                className={`px-4 py-2 rounded-lg font-medium text-sm ${darkMode ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800'}`}
-                onClick={closeAllModals}
-                disabled={isProcessingPayment}
+                type="button"
+                aria-label="One hour less"
+                className={`px-3 text-lg ${t.body} ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-50'}`}
+                onClick={() => setAdditionalHours(Math.max(1, additionalHours - 1))}
               >
-                Cancel
+                −
               </button>
+              <input
+                id="extend-hours"
+                type="number"
+                min="1"
+                max="24"
+                value={additionalHours}
+                onChange={(e) => setAdditionalHours(Math.max(1, Math.min(24, parseInt(e.target.value) || 1)))}
+                className={`w-14 border-x py-2 text-center text-sm tabular-nums focus:outline-none ${t.border} ${darkMode ? 'bg-gray-900 text-white' : 'bg-white text-gray-900'}`}
+              />
               <button
-                className={`px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium flex items-center justify-center ${isProcessingPayment ? 'opacity-75 cursor-not-allowed' : ''}`}
-                onClick={handleExtendReservation}
-                disabled={isProcessingPayment}
+                type="button"
+                aria-label="One hour more"
+                className={`px-3 text-lg ${t.body} ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-50'}`}
+                onClick={() => setAdditionalHours(Math.min(24, additionalHours + 1))}
               >
-                {isProcessingPayment ? (
-                  <>
-                    <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2"></div>
-                    Processing...
-                  </>
-                ) : (
-                  'Extend Reservation'
-                )}
+                +
               </button>
             </div>
-          </div>
-        </div>
-      )}
 
-      {/* Active Permits Section - Fixed to properly use darkMode prop */}
-      <div className={`rounded-lg shadow-sm p-6 mb-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border border-gray-100'}`}>
-        <div className="flex justify-between items-center mb-4">
-          <h2 className={`text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Active Permits</h2>
-          <button
-            className={`text-sm font-medium flex items-center ${darkMode ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'}`}
-            onClick={() => navigate('/past-permits')}
-          >
-            View All Permits <FaArrowLeft className="ml-1 transform rotate-180" />
-          </button>
-        </div>
+            <div className="mt-4">
+              {detailRows([
+                ['New end time', formatDateTime(newEnd)],
+                ['Extra cost', isHourly
+                  ? `${formatCurrency(additionalHours * hourlyRate)} (${additionalHours} hr × ${formatCurrency(hourlyRate)})`
+                  : 'None for permit lots'],
+              ])}
+            </div>
 
-        {loadingPermits ? (
-          <div className="flex justify-center items-center py-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-700"></div>
-          </div>
-        ) : permitsError ? (
-          <div className={`p-4 rounded-md ${darkMode ? 'bg-red-900/50 text-red-200' : 'bg-red-50 text-red-800'}`}>
-            <p className="flex items-center">
-              <FaExclamationTriangle className="mr-2 flex-shrink-0" />
-              {permitsError}
-            </p>
-          </div>
-        ) : activePermits.length === 0 ? (
-          <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>You don't have any active permits.</p>
-        ) : (
-          <div className="space-y-4">
-            {/* Show only the most recent permit */}
-            {activePermits.slice(0, 1).map((permit, index) => (
-              <div key={index} className={`p-4 border rounded-lg ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-100'}`}>
-                <div className="flex justify-between items-center">
-                  <div>
-                    <h3 className={`font-semibold text-lg ${darkMode ? 'text-white' : 'text-gray-900'}`}>{permit.type}</h3>
-                    <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Valid Until: {permit.validUntil}</p>
-                  </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusClass(permit.status)}`}>
-                    {permit.status}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* My Vehicles Section */}
-      <div className={`rounded-lg shadow-sm p-6 mb-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border border-gray-100'}`}>
-        <div className="flex justify-between items-center mb-4">
-          <h2 className={`text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>My Vehicles</h2>
-          <button
-            className="flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors text-sm"
-            onClick={() => setShowAddCarModal(true)}
-            disabled={cars.length >= 2}
-          >
-            <FaPlus className="mr-2" />
-            Add Vehicle {cars.length >= 2 && "(Max 2)"}
-          </button>
-        </div>
-
-        {loadingCars ? (
-          <div className="flex justify-center items-center py-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-700"></div>
-          </div>
-        ) : carsError ? (
-          <div className={`p-4 rounded-md ${darkMode ? 'bg-red-900/50 text-red-200' : 'bg-red-50 text-red-800'}`}>
-            <p className="flex items-center">
-              <FaExclamationTriangle className="mr-2 flex-shrink-0" />
-              {carsError}
-            </p>
-          </div>
-        ) : cars.length === 0 ? (
-          <div className="text-center py-8">
-            <FaCar className={`mx-auto text-5xl mb-4 ${darkMode ? 'text-gray-600' : 'text-gray-400'}`} />
-            <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>You haven't added any vehicles yet.</p>
-            <button
-              className="mt-4 px-6 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors text-sm"
-              onClick={() => setShowAddCarModal(true)}
-            >
-              Add Your First Vehicle
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {cars.map((car) => (
-              <div key={car._id} className={`p-4 border rounded-lg ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-100'}`}>
-                <div className="flex justify-between">
-                  <div>
-                    <div className="flex items-start">
-                      <FaCar className={`mt-1 mr-2 ${darkMode ? 'text-red-400' : 'text-red-600'}`} />
-                      <div>
-                        <h3 className={`font-semibold text-lg ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                          {car.make} {car.model} ({car.year})
-                        </h3>
-                        <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>
-                          {car.color} {car.bodyType}
-                        </p>
-                        <p className={`mt-1 font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                          {car.plateNumber} • {car.stateProv}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-col space-y-2">
-                    <button
-                      className={`px-4 py-2 rounded text-sm font-medium ${darkMode ? 'bg-gray-600 hover:bg-gray-700 text-white' : 'bg-gray-300 hover:bg-gray-400 text-gray-800'}`}
-                      onClick={() => handleEditCar(car)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-sm font-medium"
-                      onClick={() => handleDeleteCar(car._id)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Billing History Section - Updated to properly use darkMode prop */}
-      <div className={`rounded-lg shadow-sm p-6 mb-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border border-gray-100'}`}>
-        <div className="flex justify-between items-center mb-4">
-          <h2 className={`text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Billing History</h2>
-          <button
-            className={`text-sm font-medium flex items-center ${darkMode ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'}`}
-            onClick={() => navigate('/billing')}
-          >
-            View All <FaArrowLeft className="ml-1 transform rotate-180" />
-          </button>
-        </div>
-
-        {loadingBilling ? (
-          <div className="flex justify-center items-center py-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-700"></div>
-          </div>
-        ) : billingError ? (
-          <div className={`p-4 rounded-md ${darkMode ? 'bg-red-900/50 text-red-200' : 'bg-red-50 text-red-800'}`}>
-            <p className="flex items-center">
-              <FaExclamationTriangle className="mr-2 flex-shrink-0" />
-              {billingError}
-            </p>
-          </div>
-        ) : billingHistory.length === 0 ? (
-          <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>You don't have any billing history.</p>
-        ) : (
-          <div className="space-y-4">
-            {/* Display all permit switch related transactions and show the most recent transaction for other types */}
-            {billingHistory
-              .filter((bill, index, self) => {
-                // Check if this is part of a permit switch transaction
-                const isPermitSwitch = bill.description.includes('Permit Switch') ||
-                  (bill.description.includes('Permit') &&
-                    self.some(b => b.description.includes('Refund') &&
-                      b.description.includes('Permit Switch')));
-
-                // If it's part of a permit switch, include it
-                // Otherwise, only include it if it's the most recent transaction
-                return isPermitSwitch || index === 0;
-              })
-              .slice(0, 5) // Limit to the 5 most recent/relevant transactions
-              .map((bill, index) => (
-                <div key={index} className={`p-4 border rounded-lg ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-100'}`}>
-                  <div className="flex flex-col md:flex-row justify-between">
-                    <div>
-                      <span className={darkMode ? 'text-gray-400' : 'text-gray-500'}>
-                        {bill.date}
-                      </span>
-                      <h3 className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                        {bill.description}
-                      </h3>
-                      {bill.priceInfo && (
-                        <p className="text-xs text-green-500">{bill.priceInfo}</p>
-                      )}
-                    </div>
-                    <div className="flex items-center mt-2 md:mt-0">
-                      <span className={`font-bold text-lg mr-4 ${bill.description.includes('Refund')
-                        ? 'text-green-600'
-                        : darkMode ? 'text-white' : 'text-gray-900'
-                        }`}>
-                        {bill.amountDisplay}
-                        {bill.adjustedAmount !== undefined && bill.adjustedAmount !== bill.amount && (
-                          <span className="ml-2 text-sm line-through text-gray-500">
-                            {formatCurrency(bill.amount)}
-                          </span>
-                        )}
-                      </span>
-                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusClass(bill.status)}`}>
-                        {bill.status}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex justify-end">
-                    <button
-                      onClick={() => handleViewBillingDetails(bill)}
-                      className={`text-sm ${darkMode ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'}`}
-                    >
-                      View Details
-                    </button>
-                  </div>
-                </div>
-              ))}
-          </div>
-        )}
-      </div>
+            {extendingError && <p className="mt-3 text-sm text-red-600" role="alert">{extendingError}</p>}
+          </Modal>
+        );
+      })()}
 
       {/* Billing Details Modal */}
-      {showBillingDetailsModal && selectedBill && (
-        <div className={`fixed inset-0 z-50 flex items-center justify-center ${darkMode ? 'bg-gray-900 bg-opacity-50' : 'bg-black bg-opacity-25'}`}>
-          <div className={`relative p-6 rounded-lg shadow-xl w-full max-w-md mx-auto ${darkMode ? 'bg-gray-800 text-white' : 'bg-white'}`}>
-            <button
-              onClick={() => {
-                setShowBillingDetailsModal(false);
-                setSelectedBill(null);
-              }}
-              className="absolute top-3 right-3 text-gray-500 hover:text-gray-700"
-              aria-label="Close"
-            >
-              <FaTimes className="h-5 w-5" />
-            </button>
-
-            <h2 className={`text-xl font-bold mb-4 ${darkMode ? 'text-white' : 'text-gray-900'}`}>Billing Details</h2>
-
-            <div className="space-y-3">
-              <div>
-                <p className="text-sm font-medium mb-1">Date</p>
-                <p className={darkMode ? 'text-white' : 'text-gray-900'}>
-                  {new Date(selectedBill.date).toLocaleDateString()}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-1">Description</p>
-                <p className={darkMode ? 'text-white' : 'text-gray-900'}>{selectedBill.description}</p>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-1">Amount</p>
-                <p className={`${darkMode ? 'text-white' : 'text-gray-900'} font-bold`}>
-                  {typeof selectedBill.amount === 'number' && !isNaN(selectedBill.amount)
-                    ? formatCurrency(selectedBill.amount)
-                    : '$0.00'}
-                </p>
-
-                {/* Show adjusted vs original amount if they differ */}
-                {selectedBill.adjustedAmount !== undefined &&
-                  selectedBill.originalAmount !== undefined &&
-                  selectedBill.adjustedAmount !== selectedBill.originalAmount && (
-                    <p className="text-sm text-gray-500 mt-1">
-                      <span className="line-through">{formatCurrency(selectedBill.originalAmount)}</span>
-                      <span className="ml-2 text-green-500">
-                        {selectedBill.adjustedAmount < selectedBill.originalAmount
-                          ? '(Discounted for metered lot time restrictions)'
-                          : ''}
-                      </span>
-                    </p>
-                  )}
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-1">Status</p>
-                <p className={`${selectedBill.status.toLowerCase() === 'paid' ? 'text-green-500' : 'text-yellow-500'}`}>
-                  {selectedBill.status}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-6 flex justify-end space-x-3">
-              <button
-                className={`px-4 py-2 rounded-lg border ${darkMode ? 'border-gray-600 hover:bg-gray-700' : 'border-gray-300 hover:bg-gray-100'}`}
-                onClick={() => {
-                  setShowBillingDetailsModal(false);
-                  setSelectedBill(null);
-                }}
-              >
-                Close
-              </button>
-              <button
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center"
-                onClick={() => handleDownloadReceipt(selectedBill)}
-              >
-                <FaFileDownload className="mr-2" />
-                Download PDF
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {showBillingDetailsModal && selectedBill && (() => {
+        const closeBill = () => {
+          setShowBillingDetailsModal(false);
+          setSelectedBill(null);
+        };
+        const showOriginal = selectedBill.adjustedAmount !== undefined &&
+          selectedBill.originalAmount !== undefined &&
+          selectedBill.adjustedAmount !== selectedBill.originalAmount;
+        return (
+          <Modal
+            title="Payment details"
+            onClose={closeBill}
+            darkMode={darkMode}
+            footer={(
+              <>
+                <button className={btn.secondary} onClick={closeBill}>Close</button>
+                <button className={btn.primary} onClick={() => handleDownloadReceipt(selectedBill)}>Download receipt (PDF)</button>
+              </>
+            )}
+          >
+            {detailRows([
+              ['Date', new Date(selectedBill.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })],
+              ['Description', selectedBill.description],
+              ['Amount', (
+                <span>
+                  {typeof selectedBill.amount === 'number' && !isNaN(selectedBill.amount) ? formatCurrency(selectedBill.amount) : '$0.00'}
+                  {showOriginal && <span className={`ml-2 line-through ${t.muted}`}>{formatCurrency(selectedBill.originalAmount)}</span>}
+                </span>
+              )],
+              ['Status', statusPill(selectedBill.status)],
+            ])}
+            {showOriginal && selectedBill.adjustedAmount < selectedBill.originalAmount && (
+              <p className={`mt-3 text-xs ${t.muted}`}>Reduced because metered lots only charge between 7 AM and 7 PM.</p>
+            )}
+          </Modal>
+        );
+      })()}
 
       {/* Citation Payment Modal */}
       {showCitationPaymentModal && selectedCitation && (
-        <div className="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-50">
-          <div className={`relative w-full max-w-md ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'} rounded-lg shadow-xl p-6`}>
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-bold">Pay Citation</h3>
-              <button
-                onClick={() => setShowCitationPaymentModal(false)}
-                className={`p-1 rounded-full ${darkMode ? 'hover:bg-gray-700 text-gray-400' : 'hover:bg-gray-200 text-gray-500'}`}
-              >
-                <FaTimes />
-              </button>
-            </div>
-
-            <div className="mb-4">
-              <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Citation Details</p>
-              <div className={`mt-2 p-3 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                <p className="font-medium">{selectedCitation.name}</p>
-                <p className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                  Date: {new Date(selectedCitation.date_posted).toLocaleDateString('en-US', {
-                    year: 'numeric', month: 'short', day: 'numeric'
-                  })}
-                </p>
-                <p className="font-bold mt-2">Amount Due: ${selectedCitation.amount.toFixed(2)}</p>
-              </div>
-            </div>
-
-            {billingError && (
-              <div className="mb-4 p-3 bg-red-100 border border-red-300 text-red-800 rounded-lg text-sm">
-                {billingError}
-              </div>
-            )}
-
-            <div className="mb-4">
-              <p className={`text-sm mb-2 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Select Payment Method</p>
-              <div className="space-y-2">
-                {/* Credit/Debit Card Option */}
-                <label className={`flex items-center p-3 rounded-lg border ${darkMode
-                  ? paymentMethod === 'credit-card' ? 'border-blue-500 bg-gray-700' : 'border-gray-600 bg-gray-700'
-                  : paymentMethod === 'credit-card' ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-white'
-                  }`}>
-                  <input
-                    type="radio"
-                    name="payment-method"
-                    value="credit-card"
-                    checked={paymentMethod === 'credit-card'}
-                    onChange={() => setPaymentMethod('credit-card')}
-                    className="mr-3"
-                  />
-                  <div className="flex-grow">
-                    <p className="font-medium">Credit/Debit Card</p>
-                    {hasStoredCard && selectedPaymentMethod ? (
-                      <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                        Using card ending in {selectedPaymentMethod.last4}
-                      </p>
-                    ) : (
-                      <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                        Add a payment card
-                      </p>
-                    )}
-                  </div>
-                </label>
-
-                {/* Display saved payment methods if any */}
-                {paymentMethod === 'credit-card' && savedPaymentMethods.length > 0 && (
-                  <div className={`mt-2 ml-8 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                    <p className="text-sm font-medium mb-2">Your saved cards:</p>
-                    <div className="space-y-2">
-                      {savedPaymentMethods.map((method) => (
-                        <div
-                          key={method.id}
-                          onClick={() => handleSelectPaymentMethod(method)}
-                          className={`flex items-center justify-between p-2 rounded cursor-pointer ${selectedPaymentMethod && selectedPaymentMethod.id === method.id
-                            ? darkMode ? 'bg-blue-800' : 'bg-blue-100'
-                            : darkMode ? 'bg-gray-800 hover:bg-gray-700' : 'bg-gray-100 hover:bg-gray-200'
-                            }`}
-                        >
-                          <div className="flex items-center">
-                            <FaCreditCard className="mr-2" />
-                            <div>
-                              <p className="text-sm">{method.brand} •••• {method.last4}</p>
-                              <p className="text-xs">Expires {method.exp_month}/{method.exp_year}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center">
-                            {method.isDefault && (
-                              <span className={`mr-2 px-1.5 py-0.5 text-xs rounded-full ${darkMode ? 'bg-green-800 text-green-200' : 'bg-green-100 text-green-800'
-                                }`}>
-                                Default
-                              </span>
-                            )}
-                            <button
-                              onClick={(e) => handleDeletePaymentMethod(method.id, e)}
-                              className={`p-1 rounded-full ${darkMode ? 'hover:bg-red-900 text-gray-400' : 'hover:bg-red-100 text-gray-500'
-                                }`}
-                            >
-                              <FaTrash size={14} />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <button
-                      onClick={() => setShowAddCardForm(true)}
-                      className={`mt-3 flex items-center px-2 py-1 rounded text-xs ${darkMode
-                        ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                        : 'bg-blue-100 hover:bg-blue-200 text-blue-800'
-                        }`}
-                    >
-                      <FaPlus className="mr-1" /> Add New Card
-                    </button>
-                  </div>
-                )}
-
-                {/* Add a new card button if no saved cards */}
-                {paymentMethod === 'credit-card' && !savedPaymentMethods.length && !showAddCardForm && (
-                  <div className="mt-2 ml-8">
-                    <button
-                      onClick={() => setShowAddCardForm(true)}
-                      className={`flex items-center px-2 py-1 rounded text-xs ${darkMode
-                        ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                        : 'bg-blue-100 hover:bg-blue-200 text-blue-800'
-                        }`}
-                    >
-                      <FaPlus className="mr-1" /> Add Payment Card
-                    </button>
-                  </div>
-                )}
-
-                <label className={`flex items-center p-3 rounded-lg border ${darkMode
-                  ? paymentMethod === 'student-account' ? 'border-blue-500 bg-gray-700' : 'border-gray-600 bg-gray-700'
-                  : paymentMethod === 'student-account' ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-white'
-                  }`}>
-                  <input
-                    type="radio"
-                    name="payment-method"
-                    value="student-account"
-                    checked={paymentMethod === 'student-account'}
-                    onChange={() => setPaymentMethod('student-account')}
-                    className="mr-3"
-                  />
-                  <div>
-                    <p className="font-medium">Student Account</p>
-                    <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Charge to your student account</p>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            {/* Stripe Card Element */}
-            {paymentMethod === 'credit-card' && !hasStoredCard && (
-              <div className="mb-4">
-                <StripeProvider>
-                  <StripeCardElement
-                    darkMode={darkMode}
-                    onPaymentMethodCreated={handlePaymentMethodCreated}
-                    buttonText="Save Card & Pay"
-                  />
-                </StripeProvider>
-              </div>
-            )}
-
-            {/* Manual Credit Card Form is replaced by Stripe Elements */}
-
-            <div className="flex justify-end">
-              <button
-                onClick={() => setShowCitationPaymentModal(false)}
-                className={`px-4 py-2 rounded-lg font-medium text-sm mr-2 ${darkMode
-                  ? 'bg-gray-700 hover:bg-gray-600 text-white'
-                  : 'bg-gray-200 hover:bg-gray-300 text-gray-800'
-                  }`}
-              >
-                Cancel
-              </button>
-
-              {/* Only show this button if we have a stored card or using student account */}
+        <Modal
+          title="Pay citation"
+          onClose={() => setShowCitationPaymentModal(false)}
+          darkMode={darkMode}
+          footer={(
+            <>
+              <button className={btn.secondary} onClick={() => setShowCitationPaymentModal(false)}>Cancel</button>
               {(hasStoredCard || paymentMethod === 'student-account') && (
-                <button
-                  onClick={handleProcessTicketPayment}
-                  disabled={isProcessingPayment}
-                  className={`px-4 py-2 rounded-lg font-medium text-sm ${isProcessingPayment
-                    ? 'bg-blue-400 cursor-not-allowed'
-                    : 'bg-blue-600 hover:bg-blue-700'
-                    } text-white`}
-                >
-                  {isProcessingPayment ? 'Processing...' : `Pay $${selectedCitation.amount.toFixed(2)}`}
+                <button className={btn.primary} onClick={handleProcessTicketPayment} disabled={isProcessingPayment}>
+                  {isProcessingPayment ? 'Processing…' : `Pay ${formatCurrency(selectedCitation.amount)}`}
                 </button>
               )}
-            </div>
-          </div>
-        </div>
-      )}
+            </>
+          )}
+        >
+          {detailRows([
+            ['Citation', selectedCitation.name],
+            ['Issued', new Date(selectedCitation.date_posted).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })],
+            ['Amount due', <span className="font-semibold">{formatCurrency(selectedCitation.amount)}</span>],
+          ])}
 
-      {/* Citations Section - Using tickets data from API */}
-      <div className={`rounded-lg shadow-sm p-6 mb-6 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border border-gray-100'}`}>
-        <div className="flex justify-between items-center mb-4">
-          <h2 className={`text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Citations</h2>
-          <div className="flex space-x-2">
-            <button
-              className={`text-sm px-2 py-1 rounded border ${darkMode ? 'bg-gray-700 border-gray-600 text-gray-300 hover:bg-gray-600' : 'bg-gray-100 border-gray-200 text-gray-700 hover:bg-gray-200'}`}
-              onClick={refreshTickets}
-            >
-              Refresh
-            </button>
-            <button
-              className={`text-sm font-medium flex items-center ${darkMode ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'}`}
-              onClick={() => navigate('/past-citations')}
-            >
-              View All <FaArrowLeft className="ml-1 transform rotate-180" />
-            </button>
-          </div>
-        </div>
+          {billingError && <p className="mt-3 text-sm text-red-600" role="alert">{billingError}</p>}
 
-        {loadingTickets ? (
-          <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>Loading citations...</p>
-        ) : ticketsError ? (
-          <p className="text-red-500">Error: {ticketsError}</p>
-        ) : tickets.length === 0 ? (
-          <p className={darkMode ? 'text-gray-400' : 'text-gray-500'}>You don't have any citations.</p>
-        ) : (
-          <div className="space-y-4">
-            {/* Show only the most recent citation */}
-            {tickets.slice(0, 1).map((ticket) => (
-              <div key={ticket._id} className={`p-4 border rounded-lg ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-100'}`}>
-                <div className="flex justify-between items-start">
-                  <div>
-                    <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-800'}`}>{ticket.name}</p>
-                    <p className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                      Date: {new Date(ticket.date_posted).toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })}
-                    </p>
-                    <p className={`font-medium mt-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>${ticket.amount}</p>
-                  </div>
-                  <div className="flex flex-col items-end">
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusClass(ticket.isPaid ? 'Paid' : 'Unpaid')}`}>
-                      {ticket.isPaid ? 'Paid' : 'Unpaid'}
+          <fieldset className="mt-5">
+            <legend className={`mb-2 text-sm font-medium ${t.heading}`}>Pay with</legend>
+            <div className={`divide-y rounded-md border ${t.border} ${t.divide}`} role="radiogroup">
+              {[
+                {
+                  value: 'credit-card',
+                  label: 'Card',
+                  hint: hasStoredCard && selectedPaymentMethod ? `Card ending in ${selectedPaymentMethod.last4}` : 'Add a card to pay online',
+                },
+                { value: 'student-account', label: 'Student account', hint: 'Added to your SOLAR student bill' },
+              ].map(option => {
+                const selected = paymentMethod === option.value;
+                return (
+                  <label
+                    key={option.value}
+                    className={`flex cursor-pointer items-center gap-3 border-l-2 px-4 py-3 ${selected
+                      ? `border-l-sbu ${darkMode ? 'bg-gray-700/40' : 'bg-gray-50'}`
+                      : 'border-l-transparent'
+                      }`}
+                  >
+                    <input
+                      type="radio"
+                      name="payment-method"
+                      value={option.value}
+                      checked={selected}
+                      onChange={() => setPaymentMethod(option.value)}
+                      className="size-4 accent-sbu"
+                    />
+                    <span>
+                      <span className={`block text-sm font-medium ${t.heading}`}>{option.label}</span>
+                      <span className={`block text-xs ${t.muted}`}>{option.hint}</span>
                     </span>
-                    {!ticket.isPaid && (
-                      <button
-                        onClick={() => handlePayTicket(ticket)}
-                        className="mt-2 flex items-center px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm"
-                      >
-                        <FaCreditCard className="mr-1" /> Pay Now
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {paymentMethod === 'credit-card' && savedPaymentMethods.length > 0 && (
+            <div className="mt-4">
+              <p className={`mb-2 text-sm font-medium ${t.heading}`}>Saved cards</p>
+              <ul className={`divide-y rounded-md border ${t.border} ${t.divide}`}>
+                {savedPaymentMethods.map(method => {
+                  const selected = selectedPaymentMethod?.id === method.id;
+                  return (
+                    <li key={method.id} className={`flex items-center gap-3 border-l-2 px-4 py-2.5 ${selected ? `border-l-sbu ${darkMode ? 'bg-gray-700/40' : 'bg-gray-50'}` : 'border-l-transparent'}`}>
+                      <button type="button" className="flex flex-1 items-center gap-3 text-left" onClick={() => handleSelectPaymentMethod(method)}>
+                        <span className={`text-sm font-medium capitalize ${t.heading}`}>{method.brand} •••• {method.last4}</span>
+                        <span className={`text-xs ${t.muted}`}>{method.isDefault && 'Default · '}Exp. {method.exp_month}/{method.exp_year}</span>
                       </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeletePaymentMethod(method.id, e)}
+                        className="text-xs font-medium text-red-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <button type="button" onClick={() => setShowAddCardForm(true)} className={`mt-2 ${t.link}`}>Add a new card</button>
+            </div>
+          )}
+
+          {paymentMethod === 'credit-card' && (!hasStoredCard || showAddCardForm) && (
+            <div className="mt-4">
+              <StripeProvider>
+                <StripeCardElement
+                  darkMode={darkMode}
+                  onPaymentMethodCreated={handlePaymentMethodCreated}
+                  buttonText="Save card and pay"
+                />
+              </StripeProvider>
+            </div>
+          )}
+        </Modal>
+      )}
 
       {/* Add Car Modal */}
       {showAddCarModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-50 flex items-center justify-center p-4">
-          <div className={`relative w-full max-w-2xl ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'} rounded-lg shadow-xl p-6`}>
-            <button
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
-              onClick={() => setShowAddCarModal(false)}
-            >
-              <FaTimes size={20} />
-            </button>
-
-            <h3 className="text-xl font-semibold mb-4 flex items-center">
-              <FaCar className="mr-2" /> Add New Vehicle
-            </h3>
-
-            <p className={`mb-4 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-              You can add up to 2 vehicles to your account. Vehicle information will be used for your parking reservations.
-            </p>
-
-            <CarForm
-              darkMode={darkMode}
-              onSubmit={handleSaveCar}
-              onCancel={() => setShowAddCarModal(false)}
-              isProcessing={isProcessingPayment}
-            />
-          </div>
-        </div>
+        <Modal title="Add vehicle" onClose={() => setShowAddCarModal(false)} darkMode={darkMode} size="lg">
+          <p className={`mb-4 text-sm ${t.body}`}>You can save up to 2 vehicles. We use them to fill in your reservations.</p>
+          <CarForm
+            darkMode={darkMode}
+            onSubmit={handleSaveCar}
+            onCancel={() => setShowAddCarModal(false)}
+            isProcessing={isProcessingPayment}
+          />
+        </Modal>
       )}
 
       {/* Edit Car Modal */}
       {showEditCarModal && selectedCar && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-50 flex items-center justify-center p-4">
-          <div className={`relative w-full max-w-2xl ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'} rounded-lg shadow-xl p-6`}>
-            <button
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
-              onClick={() => {
-                setShowEditCarModal(false);
-                setSelectedCar(null);
-              }}
-            >
-              <FaTimes size={20} />
-            </button>
-
-            <h3 className="text-xl font-semibold mb-4 flex items-center">
-              <FaCar className="mr-2" /> Edit Vehicle
-            </h3>
-
-            <CarForm
-              darkMode={darkMode}
-              initialData={selectedCar}
-              onSubmit={handleSaveCar}
-              onCancel={() => {
-                setShowEditCarModal(false);
-                setSelectedCar(null);
-              }}
-              isProcessing={isProcessingPayment}
-            />
-          </div>
-        </div>
+        <Modal
+          title="Edit vehicle"
+          onClose={() => {
+            setShowEditCarModal(false);
+            setSelectedCar(null);
+          }}
+          darkMode={darkMode}
+          size="lg"
+        >
+          <CarForm
+            darkMode={darkMode}
+            initialData={selectedCar}
+            onSubmit={handleSaveCar}
+            onCancel={() => {
+              setShowEditCarModal(false);
+              setSelectedCar(null);
+            }}
+            isProcessing={isProcessingPayment}
+          />
+        </Modal>
       )}
 
       {/* Delete Car Confirmation Modal */}
-      {showDeleteConfirmModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-50 flex items-center justify-center p-4">
-          <div className={`relative w-full max-w-md ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'} rounded-lg shadow-xl p-6`}>
-            <button
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
-              onClick={() => {
-                setShowDeleteConfirmModal(false);
-                setCarToDelete(null);
-              }}
-            >
-              <FaTimes size={20} />
-            </button>
-
-            <div className="flex items-center mb-4 text-red-500">
-              <FaExclamationTriangle size={24} className="mr-2" />
-              <h3 className="text-xl font-semibold">Delete Vehicle</h3>
-            </div>
-
-            <p className={`mb-6 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-              Are you sure you want to delete this vehicle? This action cannot be undone.
+      {showDeleteConfirmModal && (() => {
+        const closeDelete = () => {
+          setShowDeleteConfirmModal(false);
+          setCarToDelete(null);
+        };
+        const car = cars.find(item => item._id === carToDelete);
+        return (
+          <Modal
+            title="Remove vehicle?"
+            onClose={closeDelete}
+            darkMode={darkMode}
+            footer={(
+              <>
+                <button className={btn.secondary} onClick={closeDelete} disabled={isProcessingPayment}>Keep vehicle</button>
+                <button className={btn.danger} onClick={handleConfirmDeleteCar} disabled={isProcessingPayment}>
+                  {isProcessingPayment ? 'Removing…' : 'Remove vehicle'}
+                </button>
+              </>
+            )}
+          >
+            <p className={`text-sm ${t.body}`}>
+              {car
+                ? <><span className={`font-medium ${t.heading}`}>{[car.make, car.model].filter(Boolean).join(' ')} ({car.plateNumber})</span> will be removed from your account.</>
+                : 'This vehicle will be removed from your account.'}
+              {' '}Past reservations aren't affected.
             </p>
-
-            <div className="flex justify-end space-x-3">
-              <button
-                className={`px-4 py-2 rounded-lg font-medium text-sm ${darkMode ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800'}`}
-                onClick={() => {
-                  setShowDeleteConfirmModal(false);
-                  setCarToDelete(null);
-                }}
-                disabled={isProcessingPayment}
-              >
-                Cancel
-              </button>
-              <button
-                className={`px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium flex items-center justify-center ${isProcessingPayment ? 'opacity-75 cursor-not-allowed' : ''}`}
-                onClick={handleConfirmDeleteCar}
-                disabled={isProcessingPayment}
-              >
-                {isProcessingPayment ? (
-                  <>
-                    <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2"></div>
-                    Processing...
-                  </>
-                ) : (
-                  'Yes, Delete Vehicle'
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </Modal>
+        );
+      })()}
     </div>
   );
 };
