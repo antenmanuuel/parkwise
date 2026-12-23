@@ -28,7 +28,7 @@ E2E: start both the server and the client, then from the repo root run `npx cypr
 **Server (`server/server.js`)** is a single file that wires everything together:
 - The Stripe webhook `POST /webhook/stripe` is registered *before* `express.json()` because it needs the raw body. It changes `Reservation` payment/status by `stripePaymentIntentId`. Keep it above the JSON middleware.
 - Route mount points don't always match the README. The real prefixes are `/api` (auth and tickets are mounted at the bare `/api`), `/api/user` (singular, from `routes/users.js`), `/api/admin`, `/api/admin/statistics` and `/api/statistics` (both use `routes/statistics.js`), `/api/lots` (main lot CRUD), `/api/lot` (`routes/lot.js`, a small separate router), `/api/permit-types`, `/api/permits`, `/api/reservations`, `/api/cars`, `/api/contact`, `/api/event-parking` and `/api/chatbot`. Check `server.js` before trusting endpoint paths in the README.
-- On startup, and again every 24h via `setInterval`, it runs `updateExpiredPermits` and `updateExpiredReservations` from `utils/`. Under `process.env.VERCEL` it exports `app` and skips `listen`. Locally, if the port is busy it tries up to 5 ports in sequence.
+- On startup, and again every 24h via `setInterval`, it runs `updateExpiredPermits` and `updateExpiredReservations` from `utils/`. If the port is busy it tries up to 5 ports in sequence.
 - In production (`NODE_ENV=production`) it also serves `client/dist` and falls back to `index.html`.
 - `config/db.js` connects with retry logic and seeds a default admin (`admin@stonybrook.edu` / `admin123`) and, when the lots collection is empty, the official SBU lots from `data/sbuParkingLots.json`. Run `npm run sync:lots` to apply that file to an existing database (upserts by `lotId`).
 - Campus data lives in `server/data/`. `sbuParkingLots.json` has lot locations from the official SBU parking map (KML outlines) and addresses from Mapbox reverse geocoding. Its space counts are estimates from lot area, because SBU doesn't publish them. `sbuBuildings.json` uses the same coordinates as `client/src/utils/sbuLocations.js`, plus nicknames for chatbot matching. Keep these two building lists in sync.
@@ -47,7 +47,7 @@ E2E: start both the server and the client, then from the repo root run `npx cypr
 
 ## Deployment
 
-`vercel.json` builds the client as static output and the server as `@vercel/node`, routing `/api/*` to `server/server.js`. There are also Heroku docs (`HEROKU_*.md`, root `heroku-postbuild` script). The server's CORS allowlist is hard-coded in `server.js` (localhost:3000/5173, `CLIENT_URL`, and the Heroku URL), so update it when you add a new frontend origin.
+The project runs locally only for now, with no active deployment config. Older Heroku docs remain (`HEROKU_*.md`, root `heroku-postbuild` script). The server's CORS allowlist is hard-coded in `server.js` (localhost:3000/5173, `CLIENT_URL`, and the Heroku URL), so update it when you add a new frontend origin.
 
 ## Conventions
 

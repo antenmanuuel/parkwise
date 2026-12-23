@@ -380,11 +380,7 @@ try {
 
     //  START SERVER 
     // Initialize the server with the configured port
-    if (process.env.VERCEL) {
-        module.exports = app;
-    } else {
-        startServer(PORT);
-    }
+    startServer(PORT);
 
 } catch (error) {
     console.error('Fatal error during server initialization:', error);

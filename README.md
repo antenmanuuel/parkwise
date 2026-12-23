@@ -533,18 +533,16 @@ parkwise/
 └── README.md                # Project documentation
 ```
 
-## Deployment
+## Running Locally
 
-The application is configured for deployment on **Vercel**. See [VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md) for detailed deployment instructions.
+ParkWise currently runs locally only and has no active deployment. After installing dependencies and setting up the environment files, start each part in its own terminal:
 
-### Quick Deploy to Vercel
+```
+cd server && npm run dev
+cd client && npm run dev
+```
 
-1. Fork this repository
-2. Connect your GitHub repository to Vercel
-3. Configure environment variables in Vercel dashboard
-4. Deploy with one click
-
-For detailed setup instructions, environment variables, and troubleshooting, see the [Vercel Deployment Guide](VERCEL_DEPLOYMENT.md).
+Then open http://localhost:5173.
 
 ## License
 
