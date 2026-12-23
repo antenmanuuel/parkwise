@@ -76,7 +76,7 @@ router.get('/', async (req, res) => {
                     {
                         permitTypes: {
                             $in: userType === 'faculty'
-                                ? [/faculty/i, /staff/i, /all/i, /visitor/i, /general/i]
+                                ? [/faculty/i, /staff/i, /garage/i, /^Lot [A-D]/, /life sciences/i, /all/i, /visitor/i, /general/i]
                                 : userType === 'student'
                                     ? [/student/i, /commuter/i, /resident/i, /all/i, /visitor/i, /general/i]
                                     : [/.*/] // Include all lots if userType is unknown

@@ -32,6 +32,11 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
       setActiveLink('Contact Us');
     } else if (location.pathname === '/find-parking') {
       setActiveLink('Find Parking');
+    } else if (location.pathname.startsWith('/faculty/event-parking')) {
+      setActiveLink('Event Parking');
+    } else {
+      // Pages outside the main nav (profile, billing, history…) highlight nothing
+      setActiveLink('');
     }
   }, [location.pathname]);
 
@@ -260,16 +265,16 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
           {/* Logo */}
           <div className="flex-shrink-0">
             <button
-              className="flex items-center gap-2 font-bold text-xl transition-all duration-300 hover:opacity-90 active:scale-95"
+              className="flex items-center gap-2 font-bold text-xl"
               onClick={handleLogoClick}
               aria-label="Homepage"
               type="button"
             >
-              <div className="size-9 bg-gradient-to-br from-red-500 to-red-700 rounded-lg flex items-center justify-center text-white font-semibold shadow-md">
+              <div className="size-8 bg-sbu rounded flex items-center justify-center text-white text-base font-bold">
                 P
               </div>
               <span className={`${darkMode ? 'text-white' : 'text-gray-900'} tracking-tight`}>
-                P4<span className="text-red-600">SBU</span>
+                P4<span className="text-sbu">SBU</span>
               </span>
             </button>
           </div>
@@ -280,25 +285,24 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
               <Link
                 key={link.name}
                 to={link.path}
-                className={`relative px-3 py-2 rounded-md font-medium text-sm flex items-center transition-all duration-300 ${activeLink === link.name
-                  ? 'text-red-600'
+                className={`relative px-3 py-2 rounded-md font-medium text-sm flex items-center transition-colors ${activeLink === link.name
+                  ? (darkMode ? 'text-white' : 'text-gray-900')
                   : darkMode
                     ? 'text-gray-200 hover:text-white hover:bg-gray-800'
                     : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'
                   }`}
                 onClick={() => handleLinkClick(link.name, link.path)}
               >
-                {link.icon}
                 {link.name}
                 {activeLink === link.name && (
-                  <span className="absolute bottom-0 left-0 right-0 mx-auto w-1/2 h-0.5 bg-red-600 rounded-full"></span>
+                  <span className="absolute -bottom-[13px] left-3 right-3 h-0.5 bg-sbu"></span>
                 )}
               </Link>
             ))}
           </div>
 
           {/* Right side controls */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
 
 
             {/* Notifications */}
@@ -425,7 +429,7 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
             {/* Dark Mode Toggle */}
             <button
               type="button"
-              className={`size-9 inline-flex justify-center items-center rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 ${darkMode
+              className={`size-9 inline-flex justify-center items-center rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sbu ${darkMode
                 ? 'bg-gray-800 text-yellow-300 hover:bg-gray-700'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
@@ -453,7 +457,7 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
                   aria-expanded={isProfileDropdownOpen}
                   aria-haspopup="true"
                 >
-                  <div className={`size-8 rounded-full flex items-center justify-center bg-blue-600 text-white`}>
+                  <div className={`size-8 rounded-full flex items-center justify-center bg-gray-800 text-white`}>
                     {user?.firstName?.charAt(0) || 'U'}
                   </div>
                   <div className="flex flex-col items-start">
@@ -473,7 +477,7 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
                   >
                     <div className="p-3 border-b border-gray-700">
                       <div className="flex items-center gap-3">
-                        <div className={`size-12 rounded-full flex items-center justify-center bg-blue-600 text-white text-xl font-semibold`}>
+                        <div className={`size-12 rounded-full flex items-center justify-center bg-gray-800 text-white text-xl font-semibold`}>
                           {user?.firstName?.charAt(0) || 'U'}
                         </div>
                         <div className="flex flex-col">
@@ -533,7 +537,7 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
               <div className="flex items-center gap-2">
                 <Link
                   to="/register"
-                  className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${darkMode
+                  className={`hidden sm:inline-flex px-4 py-2 text-sm font-medium rounded-md transition-colors ${darkMode
                     ? 'bg-gray-800 text-white hover:bg-gray-700'
                     : 'bg-gray-100 text-gray-800 hover:bg-gray-200'
                     }`}
@@ -542,7 +546,7 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
                 </Link>
                 <Link
                   to="/login"
-                  className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors shadow-sm"
+                  className="whitespace-nowrap px-4 py-2 text-sm font-medium text-white bg-sbu rounded-md hover:bg-sbu-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sbu transition-colors"
                 >
                   Sign In
                 </Link>
@@ -579,7 +583,7 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
           {isAuthenticated && (
             <div className="px-4 py-3 border-b border-gray-700">
               <div className="flex items-center gap-3">
-                <div className={`size-10 rounded-full flex items-center justify-center bg-blue-600 text-white font-semibold`}>
+                <div className={`size-10 rounded-full flex items-center justify-center bg-gray-800 text-white font-semibold`}>
                   {user?.firstName?.charAt(0) || 'U'}
                 </div>
                 <div className="flex flex-col">
@@ -602,7 +606,7 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
                 key={link.name}
                 type="button"
                 className={`flex items-center w-full px-3 py-2 rounded-md text-base font-medium ${activeLink === link.name
-                  ? 'text-red-600 bg-red-50 dark:bg-gray-800'
+                  ? 'text-sbu bg-red-50 dark:bg-gray-800'
                   : darkMode
                     ? 'text-gray-200 hover:text-white hover:bg-gray-800'
                     : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
@@ -661,7 +665,7 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
               <div className="flex flex-col space-y-2 mt-4 px-3">
                 <Link
                   to="/login"
-                  className="w-full py-2 text-sm font-medium text-center text-white bg-red-600 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors shadow-sm"
+                  className="w-full py-2 text-sm font-medium text-center text-white bg-sbu rounded-md hover:bg-sbu-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sbu transition-colors"
                   onClick={() => setIsMobileMenuOpen(false)}
                 >
                   Sign In

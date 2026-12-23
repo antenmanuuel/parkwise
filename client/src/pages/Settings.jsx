@@ -543,8 +543,8 @@ const Settings = ({ darkMode, user }) => {
                                 <h2 className="text-xl font-bold mb-4">Notification Settings</h2>
                                 <p className={`mb-6 text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
                                     {user?.userType === 'admin'
-                                        ? 'Manage how you receive administrative notifications from P4SBU.'
-                                        : 'Manage how you receive notifications from P4SBU.'}
+                                        ? 'Manage how you receive administrative notifications from ParkWise.'
+                                        : 'Manage how you receive notifications from ParkWise.'}
                                 </p>
 
                                 {loadingPreferences ? (

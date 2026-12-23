@@ -1,236 +1,126 @@
 import React from 'react';
-import { FaParking, FaRoad, FaClipboardList, FaMapMarkedAlt, FaUniversity, FaArrowLeft, FaInfoCircle, FaExternalLinkAlt } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 
-const AboutUs = ({ darkMode, user }) => {
-    const features = [
-        {
-            title: "Official Parking Services",
-            description: "Stony Brook University's official Mobility & Parking Services (MAPS) provides multiple parking options for students, faculty, and staff with thousands of parking spaces across campus.",
-            icon: <FaParking className="w-8 h-8" />,
-            link: "https://www.stonybrook.edu/mobility-and-parking/#"
-        },
-        {
-            title: "Transportation Options",
-            description: "MAPS supports the campus community with shuttle services, transportation options, and integration with walkable and bike-friendly campus infrastructure.",
-            icon: <FaRoad className="w-8 h-8" />,
-            link: "https://www.stonybrook.edu/mobility-and-parking/#"
-        },
-        {
-            title: "Permit System",
-            description: "Student permits are available by semester while faculty and staff permits are available annually. Learn about permit types, eligibility, and purchasing options.",
-            icon: <FaClipboardList className="w-8 h-8" />,
-            link: "https://www.stonybrook.edu/mobility-and-parking/#"
-        },
-        {
-            title: "Campus Parking Map",
-            description: "Use the official campus parking map to locate available parking spots and understand lot designations and restrictions.",
-            icon: <FaMapMarkedAlt className="w-8 h-8" />,
-            link: "https://www.stonybrook.edu/mobility-and-parking/#"
-        }
-    ];
+const TEAM = ['Tahir Tuzun', 'Srinesh Ramesh', 'Andrew Moscheni', 'Anten Manuuel'];
 
-    // Check if user is admin
-    const isAdmin = user?.userType === 'admin';
+const FEATURES = [
+    { title: 'Find parking near a building', text: 'Pick where you’re going and see every lot nearby with walking distance, permits, and open spaces.' },
+    { title: 'Reserve a space', text: 'Book a time window at a lot, pay by card or student account, and extend or cancel later.' },
+    { title: 'Permits, citations, and billing', text: 'See your permits, pay citations, save vehicles and cards, and download receipts in one place.' },
+    { title: 'Parking assistant', text: 'Ask the chatbot for the closest lots to a building or help with reservations and payments.' },
+];
+
+const OFFICIAL_LINKS = [
+    { label: 'Mobility & Parking Services', href: 'https://www.stonybrook.edu/mobility-and-parking/' },
+    { label: 'Official parking map', href: 'https://www.stonybrook.edu/mobility-and-parking/parking/parking-map.html' },
+    { label: 'Student permits', href: 'https://www.stonybrook.edu/mobility-and-parking/parking/students.html' },
+    { label: 'Faculty & staff permits', href: 'https://www.stonybrook.edu/mobility-and-parking/parking/faculty-staff.html' },
+    { label: 'Visitor parking', href: 'https://www.stonybrook.edu/mobility-and-parking/parking/visitors.html' },
+    { label: 'EV charging stations', href: 'https://www.stonybrook.edu/mobility-and-parking/transportation/sustainability/ev-stations.html' },
+];
+
+const AboutUs = ({ darkMode }) => {
+    const t = {
+        heading: darkMode ? 'text-white' : 'text-gray-900',
+        body: darkMode ? 'text-gray-300' : 'text-gray-600',
+        muted: darkMode ? 'text-gray-400' : 'text-gray-500',
+        border: darkMode ? 'border-gray-700' : 'border-gray-200',
+        divide: darkMode ? 'divide-gray-700' : 'divide-gray-200',
+        surface: darkMode ? 'bg-gray-800' : 'bg-white',
+        rowHover: darkMode ? 'hover:bg-gray-700/40' : 'hover:bg-gray-50',
+    };
 
     return (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
-            {/* Hero Section */}
-            <div className="relative mb-10">
-                {/* Decorative elements */}
-                <div className="absolute -top-10 -right-10 w-40 h-40 bg-red-600 opacity-5 rounded-full blur-2xl"></div>
-                <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-blue-500 opacity-5 rounded-full blur-2xl"></div>
-
-                <div className="text-center relative z-10">
-                    <div className="inline-block mb-4">
-                        <span className={`inline-flex items-center justify-center p-3 ${darkMode ? 'bg-red-900/30 text-red-400' : 'bg-red-50 text-red-600'} rounded-xl`}>
-                            <FaUniversity className="w-8 h-8" />
-                        </span>
-                    </div>
-                    <h1 className={`text-4xl md:text-5xl font-bold mb-4 tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                        About <span className="text-red-600">P4SBU</span>
-                    </h1>
-                    <p className={`text-xl md:text-2xl max-w-3xl mx-auto ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                        Modernizing parking management at Stony Brook University
-                    </p>
-                    <div className="mt-6">
-                        <a
-                            href="https://www.stonybrook.edu/mobility-and-parking/#"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 ${darkMode ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-red-600 text-white hover:bg-red-700'}`}
-                        >
-                            Visit Official SBU Parking Website <FaExternalLinkAlt className="ml-2" />
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <div className="flex flex-col lg:flex-row gap-12 mb-16">
-                {/* Left column - Mission */}
-                <div className="lg:w-1/2">
-                    <div className={`rounded-2xl shadow-lg overflow-hidden transform transition-all duration-500 hover:shadow-xl ${darkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-100'}`}>
-                        <div className="relative h-64 bg-gradient-to-r from-red-600 to-red-400">
-                            <div className="absolute inset-0 p-8 text-white flex flex-col justify-end bg-black bg-opacity-20">
-                                <h2 className="text-2xl font-bold mb-2">Our Mission</h2>
-                                <p className="text-lg opacity-90">Revolutionizing the campus parking experience</p>
-                            </div>
-                        </div>
-
-                        <div className="p-8">
-                            <p className={`${darkMode ? 'text-gray-300' : 'text-gray-600'} text-lg`}>
-                                P4SBU (Parking for Stony Brook University) is dedicated to providing efficient parking management solutions for the Stony Brook University community. Our goal is to streamline the parking experience through innovative technology and user-centered design, making it easier for students, faculty, and visitors to find, reserve, and pay for parking spaces across campus.
-                            </p>
-
-                            <div className="mt-6">
-                                <p className={`text-base ${darkMode ? 'text-gray-300' : 'text-gray-700'} flex items-center`}>
-                                    <FaInfoCircle className="flex-shrink-0 mr-2" />
-                                    This project is designed to complement the official <a href="https://www.stonybrook.edu/mobility-and-parking/#" target="_blank" rel="noopener noreferrer" className="text-red-600 hover:underline">Mobility & Parking Services</a> at Stony Brook University.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Back to home button */}
-                    <div className="mt-6 text-center">
-                        <Link
-                            to="/"
-                            className={`inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 ${darkMode
-                                ? 'text-gray-300 hover:text-white hover:bg-gray-800'
-                                : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'}`}
-                        >
-                            <FaArrowLeft className="mr-2" />
-                            Back to Home
-                        </Link>
-                    </div>
-                </div>
-
-                {/* Right column - History */}
-                <div className="lg:w-1/2">
-                    <div className={`rounded-2xl overflow-hidden shadow-lg ${darkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-100'}`}>
-                        <div className="p-8 relative">
-                            {/* Decorative accent */}
-                            <div className="absolute top-0 right-0 h-1 w-24 bg-gradient-to-l from-red-600 to-red-400"></div>
-
-                            <h2 className={`text-2xl font-bold mb-6 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                Our History
-                            </h2>
-
-                            <p className={`mb-6 ${darkMode ? 'text-gray-300' : 'text-gray-600'} text-lg`}>
-                                Founded in January 2025 as part of the CSE 416 Software Engineering class at Stony Brook University, P4SBU emerged from a student-led initiative to address campus parking challenges. Recognizing the frustration caused by limited parking availability and outdated management systems, a team of computer science students collaborated to develop a modern solution that leverages technology to optimize parking resources and enhance the user experience for the entire campus community.
-                            </p>
-
-                            <div className="space-y-4 mt-8">
-                                <div className="flex items-start gap-3">
-                                    <div className="rounded-full p-2 bg-red-100 text-red-600">
-                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <h3 className={`text-lg font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>Student-Led Initiative</h3>
-                                        <p className={`${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>Created by students who understand campus parking challenges firsthand.</p>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-start gap-3">
-                                    <div className="rounded-full p-2 bg-blue-100 text-blue-600">
-                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <h3 className={`text-lg font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>Technological Innovation</h3>
-                                        <p className={`${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>Leveraging modern technology to create an efficient parking ecosystem.</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Features Section */}
-            <div className="mt-16">
-                <h3 className={`text-2xl font-bold text-center ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                    SBU Parking Resources
-                </h3>
-                <p className={`mt-3 max-w-2xl mx-auto text-center ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                    Learn about official Stony Brook University parking services
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 md:py-14">
+            <header className="max-w-3xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sbu">About</p>
+                <h1 className={`mt-3 text-3xl md:text-4xl font-semibold tracking-tight ${t.heading}`}>
+                    A student-built parking app for Stony Brook.
+                </h1>
+                <p className={`mt-4 text-lg ${t.body}`}>
+                    ParkWise helps students, faculty, staff, and visitors find a lot near
+                    where they’re going, reserve a space, and keep track of permits and citations.
                 </p>
+            </header>
 
-                <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                    {features.map((feature, index) => (
-                        <a
-                            key={index}
-                            href={feature.link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`rounded-2xl shadow-lg p-6 transform transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${darkMode
-                                ? 'bg-gray-800 border border-gray-700'
-                                : 'bg-white border border-gray-100'
-                                }`}
-                        >
-                            <div className="flex items-center justify-center mb-4">
-                                <div className={`p-3 rounded-xl ${darkMode
-                                    ? 'bg-red-900/30 text-red-400'
-                                    : 'bg-red-50 text-red-600'
-                                    }`}>
-                                    {feature.icon}
+            <div className="mt-12 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-10 items-start">
+                <div className="min-w-0 space-y-12">
+                    <section>
+                        <h2 className={`text-lg font-semibold ${t.heading}`}>What you can do</h2>
+                        <dl className={`mt-4 grid sm:grid-cols-2 gap-px overflow-hidden rounded-md border ${t.border} ${darkMode ? 'bg-gray-700' : 'bg-gray-200'}`}>
+                            {FEATURES.map(feature => (
+                                <div key={feature.title} className={`p-5 ${t.surface}`}>
+                                    <dt className={`font-medium ${t.heading}`}>{feature.title}</dt>
+                                    <dd className={`mt-1 text-sm ${t.body}`}>{feature.text}</dd>
                                 </div>
-                            </div>
-                            <h4 className={`text-lg font-medium text-center mb-2 ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                {feature.title}
-                            </h4>
-                            <p className={`text-center ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                                {feature.description}
-                            </p>
-                            <div className="mt-4 text-center">
-                                <span className={`inline-flex items-center text-base font-medium ${darkMode ? 'text-red-400' : 'text-red-600'}`}>
-                                    Learn more <FaExternalLinkAlt className="ml-1 w-3 h-3" />
-                                </span>
-                            </div>
-                        </a>
-                    ))}
-                </div>
-            </div>
+                            ))}
+                        </dl>
+                    </section>
 
-            {/* Team/Join Us Section - hide for admin users */}
-            {!isAdmin && (
-                <div className="mt-16">
-                    <div className={`rounded-2xl shadow-lg overflow-hidden ${darkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-100'}`}>
-                        <div className="p-8">
-                            <h3 className={`text-2xl font-bold text-center ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                Join Our Team
-                            </h3>
-                            <p className={`mt-2 text-center ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                                Interested in contributing to the future of campus parking?
+                    <section>
+                        <h2 className={`text-lg font-semibold ${t.heading}`}>How it started</h2>
+                        <div className={`mt-3 space-y-4 ${t.body}`}>
+                            <p>
+                                ParkWise began in January 2025 as the semester project for CSE 416 (Software Engineering) with
+                                Professor Abid Malik. Our team, SBU11, set out to replace circling the lot with a quick look
+                                at where to park and a reservation you can make before you leave.
                             </p>
-
-                            <div className="mt-8 max-w-3xl mx-auto">
-                                <div className={`p-6 rounded-xl ${darkMode ? 'bg-gray-700' : 'bg-gray-50'} border ${darkMode ? 'border-gray-600' : 'border-gray-200'}`}>
-                                    <p className={`text-center ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                                        P4SBU is looking for passionate individuals to join our team. Whether you're a developer, designer, or have ideas to improve campus parking, we want to hear from you.
-                                    </p>
-                                    <div className="mt-6 text-center">
-                                        <Link
-                                            to="/contact-us"
-                                            className={`inline-flex items-center px-6 py-3 rounded-lg text-white font-medium shadow-md transform transition-all hover:-translate-y-1 hover:shadow-lg ${darkMode
-                                                ? 'bg-red-600 hover:bg-red-700'
-                                                : 'bg-red-600 hover:bg-red-700'
-                                                }`}
-                                        >
-                                            Contact Us
-                                        </Link>
-                                    </div>
-                                </div>
-                            </div>
+                            <p>
+                                Lot locations come from the official Mobility & Parking Services parking map, and building
+                                locations from the campus map. SBU doesn’t publish lot capacities, so space counts in the app are
+                                estimates based on each lot’s size.
+                            </p>
                         </div>
-                    </div>
+                    </section>
+
+                    <section>
+                        <h2 className={`text-lg font-semibold ${t.heading}`}>Team SBU11</h2>
+                        <ul className={`mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3`}>
+                            {TEAM.map(name => (
+                                <li key={name} className={`rounded-md border px-4 py-3 text-sm font-medium ${t.border} ${t.surface} ${t.heading}`}>
+                                    {name}
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
                 </div>
-            )}
+
+                <aside className="space-y-6 lg:sticky lg:top-20">
+                    <div className={`rounded-md border border-l-4 border-l-sbu px-4 py-3 text-sm ${t.border} ${t.surface}`}>
+                        <p className={`font-medium ${t.heading}`}>Not the official parking office</p>
+                        <p className={`mt-1 ${t.body}`}>
+                            ParkWise is a student project. Permits, citation appeals, and parking policy are handled by
+                            Stony Brook’s Mobility & Parking Services.
+                        </p>
+                    </div>
+
+                    <section>
+                        <h2 className={`text-sm font-semibold uppercase tracking-wider ${t.muted}`}>Official resources</h2>
+                        <ul className={`mt-2 divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                            {OFFICIAL_LINKS.map(link => (
+                                <li key={link.href}>
+                                    <a
+                                        href={link.href}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className={`flex items-center justify-between px-4 py-2.5 text-sm ${t.heading} ${t.rowHover}`}
+                                    >
+                                        {link.label}
+                                        <span className={t.muted} aria-hidden="true">↗</span>
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+
+                    <p className={`text-sm ${t.body}`}>
+                        Questions or ideas about the app?{' '}
+                        <Link to="/contact-us" className="font-medium text-sbu hover:underline">Contact us</Link>.
+                    </p>
+                </aside>
+            </div>
         </div>
     );
 };
 
-export default AboutUs; 
+export default AboutUs;

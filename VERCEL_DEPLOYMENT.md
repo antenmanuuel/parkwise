@@ -1,6 +1,6 @@
-# Vercel Deployment Guide for P4SBU Parking System
+# Vercel Deployment Guide for ParkWise Parking System
 
-This guide will help you deploy the P4SBU parking permit system to Vercel, migrating from Heroku.
+This guide will help you deploy the ParkWise parking permit system to Vercel, migrating from Heroku.
 
 ## Prerequisites
 

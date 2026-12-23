@@ -1,10 +1,21 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { FaMapMarkerAlt, FaClock, FaPlug, FaMoneyBillWave, FaCarAlt, FaSearch, FaFilter, FaCalendarAlt, FaArrowLeft, FaInfoCircle, FaTimes, FaHistory, FaFileDownload, FaExclamationTriangle } from "react-icons/fa";
 import { ReservationService } from "../utils/api";
+import { getTheme } from "../utils/theme";
+import { lotCode } from "../utils/lots";
+import Modal from "../components/Modal";
+
+const PAGE_SIZE = 10;
+
+const STATUS_OPTIONS = [
+    { value: "all", label: "All" },
+    { value: "completed", label: "Completed" },
+    { value: "cancelled", label: "Cancelled" },
+];
 
 const PastReservations = ({ darkMode, isAuthenticated }) => {
     const navigate = useNavigate();
+    const t = getTheme(darkMode);
     const [searchTerm, setSearchTerm] = useState("");
     const [filterStatus, setFilterStatus] = useState("all");
     const [filterDateRange, setFilterDateRange] = useState("all");
@@ -17,6 +28,7 @@ const PastReservations = ({ darkMode, isAuthenticated }) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [debouncedSearch, setDebouncedSearch] = useState("");
+    const [page, setPage] = useState(1);
 
     // Set up debounced search
     useEffect(() => {
@@ -79,22 +91,32 @@ const PastReservations = ({ darkMode, isAuthenticated }) => {
 
                 if (Array.isArray(reservationsData) && reservationsData.length > 0) {
                     // Transform API data to match the component's expected format
-                    const formattedReservations = reservationsData.map(reservation => ({
-                        id: reservation.reservationId || reservation._id,
-                        lotName: reservation.lotId?.name || 'Unknown Lot',
-                        spotNumber: reservation.permitType || 'Standard',
-                        startTime: reservation.startTime,
-                        endTime: reservation.endTime,
-                        totalCost: reservation.totalPrice || 0,
-                        // Convert status from database format to UI format - capitalize first letter
-                        status: reservation.status.charAt(0).toUpperCase() + reservation.status.slice(1),
-                        rawStatus: reservation.status, // Keep the original status for filtering
-                        paymentMethod: reservation.paymentMethod || 'Credit Card',
-                        chargerType: reservation.isEV ? "Level 2" : "None",
-                        createdAt: reservation.createdAt || new Date().toISOString(),
-                        cancelReason: reservation.cancelReason,
-                        refundAmount: reservation.refundInfo?.amount || 0
-                    }));
+                    const formattedReservations = reservationsData.map(reservation => {
+                        const rawStatus = reservation.status || '';
+                        const vehicle = reservation.vehicleInfo;
+                        return {
+                            id: reservation.reservationId || reservation._id,
+                            lotName: reservation.lotId?.name || 'Unknown Lot',
+                            permitType: reservation.permitType || '',
+                            startTime: reservation.startTime,
+                            endTime: reservation.endTime,
+                            totalCost: reservation.totalPrice || 0,
+                            // Convert status from database format to UI format - capitalize first letter
+                            status: rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1),
+                            rawStatus, // Keep the original status for filtering
+                            paymentStatus: reservation.paymentStatus || '',
+                            isFree: Boolean(reservation.isFreeReservation),
+                            freeReason: reservation.freeReason || '',
+                            usedExistingPermit: Boolean(reservation.usedExistingPermit),
+                            receiptUrl: reservation.stripeReceiptUrl || '',
+                            vehicle: vehicle && typeof vehicle === 'object'
+                                ? [vehicle.make, vehicle.model].filter(Boolean).join(' ') + (vehicle.plateNumber ? ` (${vehicle.plateNumber})` : '')
+                                : '',
+                            createdAt: reservation.createdAt || null,
+                            cancelReason: reservation.cancelReason || reservation.cancellationReason || '',
+                            refundAmount: reservation.refundInfo?.amount
+                        };
+                    });
 
                     setReservations(formattedReservations);
                 } else {
@@ -111,7 +133,7 @@ const PastReservations = ({ darkMode, isAuthenticated }) => {
         }
     }, [debouncedSearch, dateRange.start, dateRange.end, filterDateRange]);
 
-    // Refetch reservations when authentication changes
+    // Fetch on mount and whenever the search or date filters change (fetchReservations is rebuilt then)
     useEffect(() => {
         if (!isAuthenticated) {
             navigate("/login", { state: { from: '/past-reservations' } });
@@ -121,12 +143,10 @@ const PastReservations = ({ darkMode, isAuthenticated }) => {
         fetchReservations();
     }, [isAuthenticated, navigate, fetchReservations]);
 
-    // Refetch when search term changes after debounce
+    // Back to the first page whenever the visible set changes
     useEffect(() => {
-        if (isAuthenticated) {
-            fetchReservations();
-        }
-    }, [debouncedSearch, isAuthenticated, fetchReservations]);
+        setPage(1);
+    }, [filterStatus, sortBy, reservations]);
 
     // No need to refetch when filter status changes since we filter client-side now
     const handleSortChange = (e) => {
@@ -156,6 +176,10 @@ const PastReservations = ({ darkMode, isAuthenticated }) => {
         });
     }, [filteredReservations, sortBy]);
 
+    const totalPages = Math.max(1, Math.ceil(sortedReservations.length / PAGE_SIZE));
+    const currentPage = Math.min(page, totalPages);
+    const pageReservations = sortedReservations.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
     const formatDateTime = (dateString) => {
         const options = {
             weekday: 'short',
@@ -167,6 +191,8 @@ const PastReservations = ({ darkMode, isAuthenticated }) => {
         };
         return new Date(dateString).toLocaleString('en-US', options);
     };
+
+    const formatTime = (dateString) => new Date(dateString).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
     const calculateDuration = (start, end) => {
         const startTime = new Date(start);
@@ -184,455 +210,310 @@ const PastReservations = ({ darkMode, isAuthenticated }) => {
         }).format(amount);
     };
 
+    // How the reservation was paid for, from the fields the server actually stores
+    const paymentLabel = (reservation) => {
+        if (reservation.isFree) return reservation.freeReason ? `Free (${reservation.freeReason})` : 'Free';
+        if (reservation.usedExistingPermit) return 'Covered by permit';
+        if (reservation.paymentStatus) return reservation.paymentStatus.charAt(0).toUpperCase() + reservation.paymentStatus.slice(1);
+        return '—';
+    };
+
     const handleViewDetails = (reservation) => {
         setSelectedReservation(reservation);
         setShowDetailsModal(true);
     };
 
-    const getStatusClass = (status) => {
-        const normalizedStatus = status.toLowerCase();
+    const closeDetails = useCallback(() => setShowDetailsModal(false), []);
 
-        if (normalizedStatus === "completed") {
-            return darkMode
-                ? "bg-green-600 text-green-100"
-                : "bg-green-100 text-green-800 border border-green-200";
-        } else if (normalizedStatus === "cancelled") {
-            return darkMode
-                ? "bg-red-600 text-red-100"
-                : "bg-red-100 text-red-800 border border-red-200";
-        } else {
-            return darkMode
-                ? "bg-gray-600 text-gray-100"
-                : "bg-gray-100 text-gray-800 border border-gray-200";
+    const handleQuickRangeChange = (e) => {
+        setFilterDateRange(e.target.value);
+        setDateRange({ start: '', end: '' }); // Clear custom date range when using preset
+    };
+
+    const handleCustomDateChange = (field) => (e) => {
+        setDateRange(prev => ({ ...prev, [field]: e.target.value }));
+        if (e.target.value) {
+            setFilterDateRange('all'); // Clear preset when using custom range
         }
     };
 
-    return (
-        <div className={`min-h-screen ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
-            <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-                {/* Header section with back button and title */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
-                    <div className="flex items-center mb-4 sm:mb-0">
-                        <button
-                            onClick={() => navigate('/dashboard')}
-                            className={`mr-4 p-2 rounded-full ${darkMode ? 'hover:bg-gray-700 text-gray-300' : 'hover:bg-gray-200 text-gray-700'}`}
-                        >
-                            <FaArrowLeft />
-                        </button>
-                        <div>
-                            <h1 className="text-2xl font-bold flex items-center">
-                                <FaHistory className="mr-2" /> Parking Reservation History
-                            </h1>
-                            <p className={`mt-1 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                View and manage all your past parking reservations
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex space-x-2">
-                        <button
-                            onClick={fetchReservations}
-                            className={`px-4 py-2 rounded-lg flex items-center text-sm font-medium
-                                ${darkMode
-                                    ? 'bg-red-600 hover:bg-red-700 text-white'
-                                    : 'bg-red-100 hover:bg-red-200 text-red-800'}`}
-                        >
-                            <FaHistory className="mr-2" /> Refresh
-                        </button>
-                        <button
-                            onClick={() => window.print()}
-                            className={`px-4 py-2 rounded-lg flex items-center text-sm font-medium
-                            ${darkMode
-                                    ? 'bg-red-600 hover:bg-red-700 text-white'
-                                    : 'bg-red-100 hover:bg-red-200 text-red-800'}`}
-                        >
-                            <FaFileDownload className="mr-2" /> Export List
-                        </button>
-                    </div>
+    const boxState = (text, isError = false) => (
+        <p
+            className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${isError ? 'text-red-600' : t.muted}`}
+            role={isError ? 'alert' : undefined}
+        >
+            {text}
+        </p>
+    );
+
+    const selectClass = `rounded-md border px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-sbu/40 ${darkMode
+        ? 'bg-gray-900 text-white border-gray-600 [color-scheme:dark]'
+        : 'bg-white text-gray-900 border-gray-300 [color-scheme:light]'}`;
+
+    const detailRows = (rows) => (
+        <dl className="space-y-2 text-sm">
+            {rows.filter(Boolean).map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-4">
+                    <dt className={`shrink-0 ${t.muted}`}>{label}</dt>
+                    <dd className={`min-w-0 break-words text-right ${t.heading}`}>{value}</dd>
                 </div>
+            ))}
+        </dl>
+    );
 
-                {/* Main content area */}
-                <div className={`rounded-lg shadow-md overflow-hidden ${darkMode ? 'bg-gray-800' : 'bg-white'} mb-8`}>
-                    {/* Search and quick filters */}
-                    <div className={`p-5 border-b ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-                        <div className="flex flex-col md:flex-row items-center space-y-4 md:space-y-0 md:space-x-4">
-                            {/* Search */}
-                            <div className="relative w-full md:w-1/3">
-                                <input
-                                    type="text"
-                                    placeholder="Search by ID, location, or spot..."
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    className={`w-full px-4 py-2 pl-10 rounded-lg border ${darkMode
-                                        ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
-                                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
-                                        } focus:outline-none focus:ring-2 ${darkMode ? 'focus:ring-red-500' : 'focus:ring-red-600'
-                                        }`}
-                                />
-                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                    <FaSearch className={darkMode ? 'text-gray-400' : 'text-gray-500'} />
-                                </div>
-                            </div>
-
-                            {/* Quick filters */}
-                            <div className="flex items-center space-x-2 w-full md:w-auto justify-between md:justify-start">
-                                <select
-                                    value={filterStatus}
-                                    onChange={(e) => {
-                                        setFilterStatus(e.target.value);
-                                    }}
-                                    className={`px-4 py-2 rounded-lg border text-sm ${darkMode
-                                        ? 'bg-gray-700 border-gray-600 text-white'
-                                        : 'bg-white border-gray-300 text-gray-900'
-                                        } focus:outline-none focus:ring-2 ${darkMode ? 'focus:ring-red-500' : 'focus:ring-red-600'
-                                        }`}
-                                >
-                                    <option value="all">All Statuses</option>
-                                    <option value="completed">Completed</option>
-                                    <option value="cancelled">Cancelled</option>
-                                </select>
-
-                                <select
-                                    value={sortBy}
-                                    onChange={handleSortChange}
-                                    className={`px-4 py-2 rounded-lg border text-sm ${darkMode
-                                        ? 'bg-gray-700 border-gray-600 text-white'
-                                        : 'bg-white border-gray-300 text-gray-900'
-                                        } focus:outline-none focus:ring-2 ${darkMode ? 'focus:ring-red-500' : 'focus:ring-red-600'
-                                        }`}
-                                >
-                                    <option value="date-desc">Newest First</option>
-                                    <option value="date-asc">Oldest First</option>
-                                    <option value="cost-desc">Highest Cost</option>
-                                    <option value="cost-asc">Lowest Cost</option>
-                                </select>
-
-                                <button
-                                    onClick={() => setShowFilters(!showFilters)}
-                                    className={`flex items-center px-4 py-2 rounded-lg text-sm font-medium ${darkMode
-                                        ? showFilters ? 'bg-red-600 text-white' : 'bg-gray-700 text-white hover:bg-gray-600'
-                                        : showFilters ? 'bg-red-100 text-red-800' : 'bg-gray-200 text-gray-800 hover:bg-gray-300'
-                                        }`}
-                                >
-                                    <FaFilter className="mr-2" />
-                                    {showFilters ? 'Hide Filters' : 'More Filters'}
-                                </button>
-                            </div>
+    return (
+        <div className={`min-h-screen ${t.page}`}>
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+                <header className="mb-6">
+                    <button
+                        type="button"
+                        onClick={() => navigate('/dashboard')}
+                        className={`mb-3 text-sm hover:underline ${t.muted}`}
+                    >
+                        ← Dashboard
+                    </button>
+                    <div className="flex flex-wrap items-end justify-between gap-4">
+                        <div className="min-w-0">
+                            <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>Reservation history</h1>
+                            <p className={`mt-1 ${t.body}`}>Your completed and cancelled parking reservations.</p>
                         </div>
-
-                        {/* Advanced filters */}
-                        {showFilters && (
-                            <div className={`grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 pt-4 border-t ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-                                <div>
-                                    <label className={`block mb-2 text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                        Quick Date Range
-                                    </label>
-                                    <select
-                                        value={filterDateRange}
-                                        onChange={(e) => {
-                                            const newValue = e.target.value;
-                                            setFilterDateRange(newValue);
-                                            setDateRange({ start: '', end: '' }); // Clear custom date range when using preset
-                                            // Trigger fetch immediately when changing the quick date filter
-                                            if (newValue !== 'all') {
-                                                // Force a small delay for the state to update
-                                                setTimeout(() => fetchReservations(), 0);
-                                            } else {
-                                                fetchReservations();
-                                            }
-                                        }}
-                                        className={`w-full px-3 py-2 rounded-lg border text-sm
-                                            ${darkMode
-                                                ? 'bg-gray-700 text-white border-gray-600'
-                                                : 'bg-white text-gray-900 border-gray-300'} 
-                                            focus:outline-none focus:ring-2 ${darkMode ? 'focus:ring-red-500' : 'focus:ring-red-600'
-                                            }`}
-                                    >
-                                        <option value="all">All Time</option>
-                                        <option value="last-week">Last Week</option>
-                                        <option value="last-month">Last Month</option>
-                                        <option value="last-year">Last Year</option>
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label className={`block mb-2 text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                        From Date
-                                    </label>
-                                    <input
-                                        type="date"
-                                        value={dateRange.start}
-                                        onChange={(e) => {
-                                            const newDateRange = { ...dateRange, start: e.target.value };
-                                            setDateRange(newDateRange);
-                                            if (e.target.value) {
-                                                setFilterDateRange('all'); // Clear preset when using custom range
-                                                // If both dates are set, trigger fetch
-                                                if (newDateRange.start && newDateRange.end) {
-                                                    fetchReservations();
-                                                }
-                                            }
-                                        }}
-                                        className={`w-full px-3 py-2 rounded-lg border text-sm
-                                            ${darkMode
-                                                ? 'bg-gray-700 text-white border-gray-600'
-                                                : 'bg-white text-gray-900 border-gray-300'} 
-                                            focus:outline-none focus:ring-2 ${darkMode ? 'focus:ring-red-500' : 'focus:ring-red-600'
-                                            }`}
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className={`block mb-2 text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                        To Date
-                                    </label>
-                                    <input
-                                        type="date"
-                                        value={dateRange.end}
-                                        onChange={(e) => {
-                                            const newDateRange = { ...dateRange, end: e.target.value };
-                                            setDateRange(newDateRange);
-                                            if (e.target.value) {
-                                                setFilterDateRange('all'); // Clear preset when using custom range
-                                                // If both dates are set, trigger fetch
-                                                if (newDateRange.start && newDateRange.end) {
-                                                    fetchReservations();
-                                                }
-                                            }
-                                        }}
-                                        className={`w-full px-3 py-2 rounded-lg border text-sm
-                                            ${darkMode
-                                                ? 'bg-gray-700 text-white border-gray-600'
-                                                : 'bg-white text-gray-900 border-gray-300'} 
-                                            focus:outline-none focus:ring-2 ${darkMode ? 'focus:ring-red-500' : 'focus:ring-red-600'
-                                            }`}
-                                    />
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Loading State */}
-                    {loading && (
-                        <div className="flex justify-center items-center py-20">
-                            <div className={`animate-spin rounded-full h-12 w-12 border-b-2 ${darkMode ? 'border-red-400' : 'border-red-700'}`}></div>
-                        </div>
-                    )}
-
-                    {/* Error State */}
-                    {!loading && error && (
-                        <div className={`p-10 text-center ${darkMode ? 'text-red-400' : 'text-red-500'}`}>
-                            <FaExclamationTriangle className="mx-auto mb-3 text-4xl" />
-                            <p className="text-lg font-medium mb-2">Error loading reservations</p>
-                            <p className="mb-4">{error}</p>
-                            <button
-                                onClick={() => window.location.reload()}
-                                className={`px-4 py-2 rounded ${darkMode ? 'bg-red-700 hover:bg-red-600 text-white' : 'bg-red-100 hover:bg-red-200 text-red-800'}`}
-                            >
-                                Try Again
+                        <div className="flex items-center gap-4">
+                            <button type="button" className={`text-sm hover:underline ${t.muted}`} onClick={fetchReservations}>
+                                Refresh
+                            </button>
+                            <button type="button" className={t.btn.secondary} onClick={() => window.print()}>
+                                Print list
                             </button>
                         </div>
-                    )}
+                    </div>
+                </header>
 
-                    {/* Reservations list */}
-                    {!loading && !error && sortedReservations.length === 0 ? (
-                        <div className={`p-10 text-center ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                            <FaExclamationTriangle className="mx-auto mb-3 text-4xl" />
-                            <p className="text-lg font-medium mb-2">No reservations found</p>
-                            <p>Try adjusting your filters or search criteria</p>
+                {/* Toolbar */}
+                <div className="mb-4 space-y-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <label className="min-w-0 flex-1 basis-full sm:basis-64">
+                            <span className="sr-only">Search reservations</span>
+                            <input
+                                type="search"
+                                placeholder="Search by ID, lot, permit, or vehicle"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className={t.input}
+                            />
+                        </label>
+
+                        <div
+                            role="group"
+                            aria-label="Status"
+                            className={`inline-flex rounded-md border p-0.5 ${t.border} ${t.surface}`}
+                        >
+                            {STATUS_OPTIONS.map(option => (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    aria-pressed={filterStatus === option.value}
+                                    onClick={() => setFilterStatus(option.value)}
+                                    className={`rounded px-3 py-1 text-sm font-medium transition-colors ${filterStatus === option.value
+                                        ? (darkMode ? 'bg-gray-100 text-gray-900' : 'bg-gray-900 text-white')
+                                        : `${t.body} ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`
+                                        }`}
+                                >
+                                    {option.label}
+                                </button>
+                            ))}
                         </div>
-                    ) : !loading && !error && (
-                        <div className="overflow-x-auto">
-                            <table className="w-full">
-                                <thead className={darkMode ? 'bg-gray-700' : 'bg-gray-50'}>
-                                    <tr>
-                                        <th className={`px-6 py-3 text-left text-xs font-medium ${darkMode ? 'text-gray-300 uppercase tracking-wider' : 'text-gray-500 uppercase tracking-wider'}`}>
-                                            ID
-                                        </th>
-                                        <th className={`px-6 py-3 text-left text-xs font-medium ${darkMode ? 'text-gray-300 uppercase tracking-wider' : 'text-gray-500 uppercase tracking-wider'}`}>
-                                            Date
-                                        </th>
-                                        <th className={`px-6 py-3 text-left text-xs font-medium ${darkMode ? 'text-gray-300 uppercase tracking-wider' : 'text-gray-500 uppercase tracking-wider'}`}>
-                                            Location
-                                        </th>
-                                        <th className={`px-6 py-3 text-left text-xs font-medium ${darkMode ? 'text-gray-300 uppercase tracking-wider' : 'text-gray-500 uppercase tracking-wider'}`}>
-                                            Duration
-                                        </th>
-                                        <th className={`px-6 py-3 text-left text-xs font-medium ${darkMode ? 'text-gray-300 uppercase tracking-wider' : 'text-gray-500 uppercase tracking-wider'}`}>
-                                            Cost
-                                        </th>
-                                        <th className={`px-6 py-3 text-left text-xs font-medium ${darkMode ? 'text-gray-300 uppercase tracking-wider' : 'text-gray-500 uppercase tracking-wider'}`}>
-                                            Status
-                                        </th>
-                                        <th className={`px-6 py-3 text-left text-xs font-medium ${darkMode ? 'text-gray-300 uppercase tracking-wider' : 'text-gray-500 uppercase tracking-wider'}`}>
-                                            Action
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className={`divide-y ${darkMode ? 'divide-gray-700' : 'divide-gray-200'}`}>
-                                    {sortedReservations.map((reservation) => (
-                                        <tr key={reservation.id} className={darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-50'}>
-                                            <td className={`px-6 py-4 whitespace-nowrap text-sm ${darkMode ? 'text-gray-300' : 'text-gray-500'}`}>
-                                                {reservation.id}
-                                            </td>
-                                            <td className={`px-6 py-4 whitespace-nowrap text-sm ${darkMode ? 'text-gray-300' : 'text-gray-500'}`}>
-                                                {formatDateTime(reservation.startTime)}
-                                            </td>
-                                            <td className={`px-6 py-4 whitespace-nowrap text-sm ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                                <div className="font-medium">{reservation.lotName}</div>
-                                                <div className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Spot: {reservation.spotNumber}</div>
-                                            </td>
-                                            <td className={`px-6 py-4 whitespace-nowrap text-sm ${darkMode ? 'text-gray-300' : 'text-gray-500'}`}>
-                                                {calculateDuration(reservation.startTime, reservation.endTime)}
-                                            </td>
-                                            <td className={`px-6 py-4 whitespace-nowrap text-sm font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                                {formatCurrency(reservation.totalCost)}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm">
-                                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusClass(reservation.status)}`}
-                                                    data-raw-status={reservation.rawStatus}>
-                                                    {reservation.status}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm">
-                                                <button
-                                                    onClick={() => handleViewDetails(reservation)}
-                                                    className={`px-3 py-1 rounded text-xs font-medium ${darkMode
-                                                        ? 'bg-red-600 hover:bg-red-700 text-white'
-                                                        : 'bg-red-100 hover:bg-red-200 text-red-800'
-                                                        }`}
-                                                >
-                                                    View Details
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+
+                        <label className="flex items-center gap-2">
+                            <span className={`text-sm ${t.muted}`}>Sort</span>
+                            <select value={sortBy} onChange={handleSortChange} className={selectClass}>
+                                <option value="date-desc">Newest first</option>
+                                <option value="date-asc">Oldest first</option>
+                                <option value="cost-desc">Highest cost</option>
+                                <option value="cost-asc">Lowest cost</option>
+                            </select>
+                        </label>
+
+                        <label className="flex items-center gap-2">
+                            <span className={`text-sm ${t.muted}`}>Dates</span>
+                            <select value={filterDateRange} onChange={handleQuickRangeChange} className={selectClass}>
+                                <option value="all">All time</option>
+                                <option value="last-week">Last week</option>
+                                <option value="last-month">Last month</option>
+                                <option value="last-year">Last year</option>
+                            </select>
+                        </label>
+
+                        <button
+                            type="button"
+                            className={t.action}
+                            aria-expanded={showFilters}
+                            onClick={() => setShowFilters(!showFilters)}
+                        >
+                            {showFilters ? 'Hide custom range' : 'Custom range'}
+                        </button>
+                    </div>
+
+                    {showFilters && (
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-md border px-4 py-3 sm:max-w-md ${t.border} ${t.surface}`}>
+                            <div className="min-w-0">
+                                <label htmlFor="past-res-from" className={t.label}>From</label>
+                                <input
+                                    id="past-res-from"
+                                    type="date"
+                                    value={dateRange.start}
+                                    max={dateRange.end || undefined}
+                                    onChange={handleCustomDateChange('start')}
+                                    className={t.input}
+                                />
+                            </div>
+                            <div className="min-w-0">
+                                <label htmlFor="past-res-to" className={t.label}>To</label>
+                                <input
+                                    id="past-res-to"
+                                    type="date"
+                                    value={dateRange.end}
+                                    min={dateRange.start || undefined}
+                                    onChange={handleCustomDateChange('end')}
+                                    className={t.input}
+                                />
+                            </div>
+                            <p className={`text-xs sm:col-span-2 ${t.muted}`}>Pick both dates to apply the range.</p>
                         </div>
                     )}
                 </div>
+
+                {loading ? boxState('Loading…')
+                    : error ? boxState(error, true)
+                        : sortedReservations.length === 0 ? boxState('No reservations match these filters.')
+                            : (
+                                <>
+                                    <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                                        {pageReservations.map((reservation) => (
+                                            <li key={reservation.id} className={`flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3 ${t.rowHover}`}>
+                                                <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-sm bg-sbu px-1 text-xs font-bold text-white" aria-hidden="true">
+                                                    {lotCode(reservation.lotName)}
+                                                </span>
+                                                <div className="min-w-0 flex-1">
+                                                    <p className={`flex flex-wrap items-center gap-2 text-sm font-medium ${t.heading}`}>
+                                                        {reservation.lotName}
+                                                        <span className={t.pill} data-raw-status={reservation.rawStatus}>{reservation.status}</span>
+                                                    </p>
+                                                    <p className={`text-sm ${t.body}`}>
+                                                        {formatDateTime(reservation.startTime)} – {formatTime(reservation.endTime)}
+                                                    </p>
+                                                    <p className={`truncate text-xs ${t.muted}`}>
+                                                        {[
+                                                            calculateDuration(reservation.startTime, reservation.endTime),
+                                                            reservation.permitType,
+                                                            reservation.id,
+                                                        ].filter(Boolean).join(' · ')}
+                                                    </p>
+                                                </div>
+                                                <div className="flex items-center gap-4 sm:pt-0.5">
+                                                    <span className={`text-sm font-semibold tabular-nums ${t.heading}`}>
+                                                        {formatCurrency(reservation.totalCost)}
+                                                    </span>
+                                                    <button type="button" className={t.action} onClick={() => handleViewDetails(reservation)}>
+                                                        Details
+                                                    </button>
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+
+                                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                                        <p className={`text-sm tabular-nums ${t.muted}`}>
+                                            {sortedReservations.length} reservation{sortedReservations.length === 1 ? '' : 's'}
+                                        </p>
+                                        {totalPages > 1 && (
+                                            <div className="flex items-center gap-3">
+                                                <button
+                                                    type="button"
+                                                    className={t.btn.secondary}
+                                                    disabled={currentPage === 1}
+                                                    onClick={() => setPage(currentPage - 1)}
+                                                >
+                                                    Previous
+                                                </button>
+                                                <span className={`text-sm tabular-nums ${t.muted}`}>Page {currentPage} of {totalPages}</span>
+                                                <button
+                                                    type="button"
+                                                    className={t.btn.secondary}
+                                                    disabled={currentPage === totalPages}
+                                                    onClick={() => setPage(currentPage + 1)}
+                                                >
+                                                    Next
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </>
+                            )}
             </div>
 
             {/* Reservation Details Modal */}
             {showDetailsModal && selectedReservation && (
-                <div className="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-50">
-                    <div className={`relative w-full max-w-2xl ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'} rounded-lg shadow-xl p-6`}>
-                        <div className="flex justify-between items-center mb-4 pb-3 border-b border-gray-700">
-                            <h3 className="text-xl font-bold flex items-center">
-                                <FaInfoCircle className="mr-2" />
-                                Reservation Details
-                            </h3>
-                            <button
-                                onClick={() => setShowDetailsModal(false)}
-                                className={`p-1 rounded-full ${darkMode ? 'hover:bg-gray-700 text-gray-400' : 'hover:bg-gray-200 text-gray-500'}`}
-                            >
-                                <FaTimes />
-                            </button>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                            <div className={`rounded-lg p-4 ${darkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
-                                <h4 className="font-medium mb-3">Reservation Information</h4>
-                                <div className="space-y-3">
-                                    <div>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Reservation ID</p>
-                                        <p className="font-medium">{selectedReservation.id}</p>
-                                    </div>
-                                    <div>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Status</p>
-                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusClass(selectedReservation.status)}`}>
-                                            {selectedReservation.status}
-                                        </span>
-                                    </div>
-                                    <div>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Created On</p>
-                                        <p className="font-medium">{formatDateTime(selectedReservation.createdAt)}</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className={`rounded-lg p-4 ${darkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
-                                <h4 className="font-medium mb-3">Location Details</h4>
-                                <div className="space-y-3">
-                                    <div>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Parking Lot</p>
-                                        <p className="font-medium">{selectedReservation.lotName}</p>
-                                    </div>
-                                    <div>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Permit Name</p>
-                                        <p className="font-medium">{selectedReservation.spotNumber}</p>
-                                    </div>
-                                    <div>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Charger Type</p>
-                                        <p className="font-medium">{selectedReservation.chargerType}</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className={`rounded-lg p-4 ${darkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
-                                <h4 className="font-medium mb-3">Time & Duration</h4>
-                                <div className="space-y-3">
-                                    <div>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Start Time</p>
-                                        <p className="font-medium">{formatDateTime(selectedReservation.startTime)}</p>
-                                    </div>
-                                    <div>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>End Time</p>
-                                        <p className="font-medium">{formatDateTime(selectedReservation.endTime)}</p>
-                                    </div>
-                                    <div>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Duration</p>
-                                        <p className="font-medium">{calculateDuration(selectedReservation.startTime, selectedReservation.endTime)}</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className={`rounded-lg p-4 ${darkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
-                                <h4 className="font-medium mb-3">Payment Information</h4>
-                                <div className="space-y-3">
-                                    <div>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Total Cost</p>
-                                        <p className="font-medium text-lg">{formatCurrency(selectedReservation.totalCost)}</p>
-                                    </div>
-                                    <div>
-                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Payment Method</p>
-                                        <p className="font-medium">{selectedReservation.paymentMethod}</p>
-                                    </div>
-
-                                    {selectedReservation.status === "Cancelled" && (
-                                        <div>
-                                            <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Refund Amount</p>
-                                            <p className="font-medium text-green-500">{formatCurrency(selectedReservation.refundAmount || 0)}</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Cancellation reason if available */}
-                        {selectedReservation.status === "Cancelled" && selectedReservation.cancelReason && (
-                            <div className={`rounded-lg p-4 mb-6 ${darkMode ? 'bg-red-900/20 border border-red-800' : 'bg-red-50 border border-red-100'}`}>
-                                <h4 className={`font-medium mb-2 ${darkMode ? 'text-red-300' : 'text-red-800'}`}>Cancellation Reason</h4>
-                                <p className={darkMode ? 'text-gray-300' : 'text-gray-700'}>{selectedReservation.cancelReason}</p>
-                            </div>
-                        )}
-
-                        <div className="flex justify-end">
-                            <button
-                                onClick={() => setShowDetailsModal(false)}
-                                className={`px-4 py-2 rounded-lg font-medium text-sm ${darkMode
-                                    ? 'bg-red-600 hover:bg-red-700 text-white'
-                                    : 'bg-red-100 hover:bg-red-200 text-red-800'
-                                    }`}
-                            >
-                                Close
-                            </button>
+                <Modal
+                    title="Reservation details"
+                    onClose={closeDetails}
+                    darkMode={darkMode}
+                    footer={(
+                        <button type="button" className={t.btn.secondary} onClick={closeDetails}>
+                            Close
+                        </button>
+                    )}
+                >
+                    <div className="mb-4 flex items-start gap-3">
+                        <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-sm bg-sbu px-1 text-xs font-bold text-white" aria-hidden="true">
+                            {lotCode(selectedReservation.lotName)}
+                        </span>
+                        <div className="min-w-0">
+                            <p className={`flex flex-wrap items-center gap-2 font-medium ${t.heading}`}>
+                                {selectedReservation.lotName}
+                                <span className={t.pill}>{selectedReservation.status}</span>
+                            </p>
+                            <p className={`break-all text-xs ${t.muted}`}>{selectedReservation.id}</p>
                         </div>
                     </div>
-                </div>
+
+                    {detailRows([
+                        ['Start', formatDateTime(selectedReservation.startTime)],
+                        ['End', formatDateTime(selectedReservation.endTime)],
+                        ['Duration', calculateDuration(selectedReservation.startTime, selectedReservation.endTime)],
+                        selectedReservation.permitType && ['Permit type', selectedReservation.permitType],
+                        selectedReservation.vehicle && ['Vehicle', selectedReservation.vehicle],
+                        selectedReservation.createdAt && ['Booked', formatDateTime(selectedReservation.createdAt)],
+                    ])}
+
+                    <div className={`mt-4 border-t pt-4 ${t.border}`}>
+                        {detailRows([
+                            ['Total', <span className="font-semibold tabular-nums">{formatCurrency(selectedReservation.totalCost)}</span>],
+                            ['Payment', paymentLabel(selectedReservation)],
+                            selectedReservation.rawStatus === 'cancelled' && typeof selectedReservation.refundAmount === 'number'
+                            && ['Refund', <span className="tabular-nums">{formatCurrency(selectedReservation.refundAmount)}</span>],
+                        ])}
+                        {selectedReservation.receiptUrl && (
+                            <a
+                                href={selectedReservation.receiptUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`mt-3 inline-block ${t.link}`}
+                            >
+                                View receipt
+                            </a>
+                        )}
+                    </div>
+
+                    {selectedReservation.rawStatus === 'cancelled' && selectedReservation.cancelReason && (
+                        <div className={`mt-4 border-t pt-4 ${t.border}`}>
+                            <p className={`text-sm font-medium ${t.heading}`}>Cancellation reason</p>
+                            <p className={`mt-1 text-sm ${t.body}`}>{selectedReservation.cancelReason}</p>
+                        </div>
+                    )}
+                </Modal>
             )}
         </div>
     );
 };
 
-export default PastReservations; 
+export default PastReservations;

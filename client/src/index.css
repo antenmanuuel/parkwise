@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Stony Brook red: the single accent color */
+@theme {
+  --color-sbu: #990000;
+  --color-sbu-dark: #7a0000;
+}
+
 
 /* Toggle Switch Styles */
 input:checked ~ .dot {

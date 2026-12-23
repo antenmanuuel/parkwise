@@ -1,10 +1,23 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { FaArrowLeft, FaSearch, FaCalendarAlt, FaCarAlt, FaMapMarkerAlt, FaExclamationTriangle, FaDollarSign, FaTag, FaSort, FaSortUp, FaSortDown, FaFilter } from "react-icons/fa";
+import { FaSearch } from "react-icons/fa";
 import { PermitService } from "../utils/api";
+import { getTheme } from "../utils/theme";
+
+const STATUS_FILTERS = [
+    { value: "all", label: "All" },
+    { value: "expired", label: "Expired" },
+    { value: "inactive", label: "Inactive" },
+];
+
+const SORT_ORDERS = [
+    { value: "desc", label: "Descending" },
+    { value: "asc", label: "Ascending" },
+];
 
 const PastPermits = ({ darkMode }) => {
     const navigate = useNavigate();
+    const t = getTheme(darkMode);
     const [searchTerm, setSearchTerm] = useState("");
     const [filter, setFilter] = useState("all");
     const [sortBy, setSortBy] = useState("validUntil");
@@ -13,7 +26,7 @@ const PastPermits = ({ darkMode }) => {
     const [error, setError] = useState(null);
     const [pastPermits, setPastPermits] = useState([]);
 
-    // Fetch past permits from backend - modify to always fetch all past permits
+    // Fetch past permits from backend - always fetch all past permits
     useEffect(() => {
         const fetchPastPermits = async () => {
             setLoading(true);
@@ -56,16 +69,13 @@ const PastPermits = ({ darkMode }) => {
     // Function to format date
     const formatDate = (dateString) => {
         if (!dateString) return 'N/A';
-        try {
-            const date = new Date(dateString);
-            return date.toLocaleDateString('en-US', {
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric'
-            });
-        } catch (e) {
-            return 'Invalid Date';
-        }
+        const date = new Date(dateString);
+        if (Number.isNaN(date.getTime())) return 'Invalid Date';
+        return date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+        });
     };
 
     // Format currency
@@ -76,24 +86,6 @@ const PastPermits = ({ darkMode }) => {
             currency: 'USD',
             minimumFractionDigits: 2
         }).format(amount);
-    };
-
-    // Function to get status class for styling
-    const getStatusClass = (status) => {
-        switch (status?.toLowerCase()) {
-            case "inactive":
-                return darkMode
-                    ? "bg-gray-600 text-gray-200 border border-gray-700"
-                    : "bg-gray-100 text-gray-700 border border-gray-200";
-            case "expired":
-                return darkMode
-                    ? "bg-yellow-600 text-yellow-200 border border-yellow-700"
-                    : "bg-yellow-100 text-yellow-700 border border-yellow-200";
-            default:
-                return darkMode
-                    ? "bg-gray-600 text-gray-300 border border-gray-700"
-                    : "bg-gray-100 text-gray-500 border border-gray-200";
-        }
     };
 
     // Filter and sort permits
@@ -107,7 +99,7 @@ const PastPermits = ({ darkMode }) => {
                 return (
                     permit.type?.toLowerCase().includes(searchLower) ||
                     permit.lot?.toLowerCase().includes(searchLower) ||
-                    permit.id?.toLowerCase().includes(searchLower)
+                    String(permit.id ?? '').toLowerCase().includes(searchLower)
                 );
             }
             return true;
@@ -143,184 +135,118 @@ const PastPermits = ({ darkMode }) => {
         }
     };
 
-    // Get sort icon for a column
-    const getSortIcon = (column) => {
-        if (sortBy !== column) {
-            return <FaSort className="text-gray-400" />;
+    const segmented = (options, value, onChange, label) => (
+        <div role="group" aria-label={label} className={`inline-flex rounded-md border p-0.5 ${t.border} ${t.surface}`}>
+            {options.map(option => {
+                const selected = value === option.value;
+                return (
+                    <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => onChange(option.value)}
+                        className={`rounded px-3 py-1 text-sm font-medium ${selected
+                            ? (darkMode ? 'bg-gray-100 text-gray-900' : 'bg-gray-900 text-white')
+                            : `${t.body} ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`}`}
+                    >
+                        {option.label}
+                    </button>
+                );
+            })}
+        </div>
+    );
+
+    const sectionState = () => {
+        if (loading) return <p className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${t.muted}`}>Loading…</p>;
+        if (error) return <p className={`rounded-md border px-4 py-4 text-sm text-red-600 ${t.border} ${t.surface}`} role="alert">Error loading permits: {error}</p>;
+        if (filteredPermits.length === 0) {
+            return (
+                <p className={`rounded-md border px-4 py-4 text-sm ${t.border} ${t.surface} ${t.muted}`}>
+                    {searchTerm || filter !== 'all' ? 'No permits match your filters.' : 'You have no past permits.'}
+                </p>
+            );
         }
-        return sortOrder === 'asc' ? <FaSortUp /> : <FaSortDown />;
+        return null;
     };
 
     return (
-        <div className={`min-h-screen p-6 ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-900'}`}>
-            {/* Header with back button */}
-            <div className="flex items-center mb-6">
+        <div className={`min-h-screen ${t.page}`}>
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
                 <button
-                    onClick={() => navigate(-1)}
-                    aria-label="Go back"
-                    className={`mr-4 p-2 rounded-full ${darkMode ? 'hover:bg-gray-700 text-gray-300' : 'hover:bg-gray-200 text-gray-600'}`}
+                    type="button"
+                    onClick={() => navigate('/dashboard')}
+                    className={`mb-3 text-sm hover:underline ${t.muted}`}
                 >
-                    <FaArrowLeft size={18} />
+                    ← Dashboard
                 </button>
-                <h1 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-800'}`}>Permit History</h1>
-            </div>
 
-            {/* Search and Filter Controls */}
-            <div className={`p-4 rounded-lg mb-6 shadow ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {/* Search Box */}
-                    <div className="relative">
-                        <label htmlFor="searchPermit" className={`block text-sm font-medium mb-1 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Search</label>
-                        <div className="absolute inset-y-0 left-0 pl-3 pt-7 flex items-center pointer-events-none">
-                            <FaSearch className={darkMode ? 'text-gray-500' : 'text-gray-400'} />
-                        </div>
+                <header className="mb-6">
+                    <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>Permit history</h1>
+                    <p className={`mt-1 ${t.body}`}>Your expired and inactive parking permits.</p>
+                </header>
+
+                {/* Search, filter and sort controls */}
+                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+                    <div className="relative min-w-0 lg:w-72">
+                        <label htmlFor="searchPermit" className="sr-only">Search permits</label>
+                        <FaSearch className={`pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 ${t.muted}`} aria-hidden="true" />
                         <input
                             id="searchPermit"
-                            type="text"
-                            placeholder="Type, lot, ID..."
+                            type="search"
+                            placeholder="Type, lot, or ID"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className={`w-full pl-10 pr-4 py-2 rounded-lg border ${darkMode
-                                ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400 focus:border-blue-500 focus:ring-blue-500'
-                                : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500 focus:border-blue-500 focus:ring-blue-500'
-                                }`}
+                            className={`${t.input} pl-9`}
                         />
                     </div>
-
-                    {/* Filter By Status */}
-                    <div className="relative">
-                        <label htmlFor="filterStatus" className={`block text-sm font-medium mb-1 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Status</label>
-                        <div className="absolute inset-y-0 left-0 pl-3 pt-7 flex items-center pointer-events-none">
-                            <FaFilter className={darkMode ? 'text-gray-500' : 'text-gray-400'} />
+                    <div className="flex flex-wrap items-center gap-3">
+                        {segmented(STATUS_FILTERS, filter, setFilter, 'Filter by status')}
+                        <div className="flex items-center gap-2">
+                            <label htmlFor="sortBy" className={`whitespace-nowrap text-sm ${t.muted}`}>Sort by</label>
+                            <select
+                                id="sortBy"
+                                value={sortBy}
+                                onChange={(e) => handleSort(e.target.value)}
+                                className={`${t.input} w-auto py-1.5`}
+                            >
+                                <option value="validUntil">Expiry date</option>
+                                <option value="validFrom">Start date</option>
+                                <option value="type">Permit type</option>
+                                <option value="lot">Parking lot</option>
+                                <option value="price">Price</option>
+                            </select>
                         </div>
-                        <select
-                            id="filterStatus"
-                            value={filter}
-                            onChange={(e) => setFilter(e.target.value)}
-                            className={`w-full pl-10 pr-4 py-2 rounded-lg border appearance-none ${darkMode
-                                ? 'bg-gray-700 border-gray-600 text-white focus:border-blue-500 focus:ring-blue-500'
-                                : 'bg-white border-gray-300 text-gray-900 focus:border-blue-500 focus:ring-blue-500'
-                                }`}
-                        >
-                            <option value="all">All Statuses</option>
-                            <option value="expired">Expired</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
-                    </div>
-
-                    {/* Sort By */}
-                    <div className="relative">
-                        <label htmlFor="sortBy" className={`block text-sm font-medium mb-1 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Sort By</label>
-                        <select
-                            id="sortBy"
-                            value={sortBy}
-                            onChange={(e) => handleSort(e.target.value)}
-                            className={`w-full px-3 py-2 rounded-lg border appearance-none ${darkMode
-                                ? 'bg-gray-700 border-gray-600 text-white focus:border-blue-500 focus:ring-blue-500'
-                                : 'bg-white border-gray-300 text-gray-900 focus:border-blue-500 focus:ring-blue-500'
-                                }`}
-                        >
-                            <option value="validUntil">Expiry Date</option>
-                            <option value="validFrom">Start Date</option>
-                            <option value="type">Permit Type</option>
-                            <option value="lot">Parking Lot</option>
-                            <option value="price">Price</option>
-                        </select>
-                    </div>
-
-                    {/* Sort Order Toggle */}
-                    <div className="relative">
-                        <label className={`block text-sm font-medium mb-1 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Order</label>
-                        <button
-                            onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
-                            className={`w-full flex items-center justify-center px-3 py-2 rounded-lg border ${darkMode
-                                ? 'bg-gray-700 border-gray-600 text-white hover:bg-gray-600'
-                                : 'bg-white border-gray-300 text-gray-900 hover:bg-gray-50'
-                                }`}
-                        >
-                            {sortOrder === 'asc' ? <FaSortUp className="mr-2" /> : <FaSortDown className="mr-2" />}
-                            {sortOrder === 'asc' ? 'Ascending' : 'Descending'}
-                        </button>
+                        {segmented(SORT_ORDERS, sortOrder, setSortOrder, 'Sort order')}
                     </div>
                 </div>
-            </div>
 
-            {/* Permits List */}
-            <div className={`rounded-lg shadow-md overflow-hidden ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                {loading ? (
-                    <div className="flex flex-col justify-center items-center py-16">
-                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600 mb-4"></div>
-                        <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Loading Permits...</p>
-                    </div>
-                ) : error ? (
-                    <div className={`p-6 rounded-md m-4 ${darkMode ? 'bg-red-900/30 text-red-200' : 'bg-red-50 text-red-700'}`}>
-                        <p className="flex items-center">
-                            <FaExclamationTriangle className="mr-2 flex-shrink-0" />
-                            Error loading permits: {error}
-                        </p>
-                    </div>
-                ) : filteredPermits.length === 0 ? (
-                    <div className="p-10 text-center">
-                        <FaTag className={`mx-auto text-5xl mb-4 ${darkMode ? 'text-gray-600' : 'text-gray-400'}`} />
-                        <p className={`text-lg ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                            {searchTerm || filter !== 'all' ? 'No permits found matching your criteria.' : 'You have no past permit history.'}
-                        </p>
-                    </div>
-                ) : (
-                    <div className="divide-y ${darkMode ? 'divide-gray-700' : 'divide-gray-200'}">
-                        {filteredPermits.map((permit, index) => (
-                            <div
-                                key={permit.id}
-                                className={`p-4 hover:bg-opacity-50 transition-colors duration-150 ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-50'}`}
-                            >
-                                <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
-                                    {/* Permit Type & ID */}
-                                    <div className="md:col-span-2">
-                                        <div className="flex items-center mb-1">
-                                            <FaCarAlt className={`mr-2 ${darkMode ? 'text-blue-400' : 'text-blue-600'}`} />
-                                            <h3 className={`font-semibold text-lg ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                                {permit.type}
-                                            </h3>
-                                        </div>
-                                        <p className={`text-xs ml-6 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>ID: {permit.id}</p>
-                                    </div>
-
-                                    {/* Lot */}
-                                    <div>
-                                        <div className="flex items-center text-sm">
-                                            <FaMapMarkerAlt className={`mr-2 ${darkMode ? 'text-red-400' : 'text-red-600'}`} />
-                                            <span className={`${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>{permit.lot}</span>
-                                        </div>
-                                    </div>
-
-                                    {/* Dates */}
-                                    <div>
-                                        <div className="flex items-center text-sm mb-1">
-                                            <FaCalendarAlt className={`mr-2 ${darkMode ? 'text-green-400' : 'text-green-600'}`} />
-                                            <span className={`${darkMode ? 'text-gray-400' : 'text-gray-500'} mr-1`}>Valid:</span>
-                                            <span className={`${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>{formatDate(permit.validFrom)} - {formatDate(permit.validUntil)}</span>
-                                        </div>
-                                        <div className="flex items-center text-sm ml-6">
-                                            <span className={`${darkMode ? 'text-gray-400' : 'text-gray-500'} mr-1`}>Expired:</span>
-                                            <span className={`${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>{formatDate(permit.validUntil)}</span>
-                                        </div>
-                                    </div>
-
-                                    {/* Status & Price */}
-                                    <div className="text-right">
-                                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium mb-2 ${getStatusClass(permit.status)}`}>
-                                            {permit.status}
-                                        </span>
-                                        <p className={`font-semibold text-lg ${darkMode ? 'text-teal-400' : 'text-teal-600'}`}>{formatCurrency(permit.price)}</p>
-                                    </div>
+                {/* Permits list */}
+                {sectionState() || (
+                    <ul className={`divide-y rounded-md border ${t.border} ${t.divide} ${t.surface}`}>
+                        {filteredPermits.map((permit) => (
+                            <li key={permit.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
+                                <div className="min-w-0 flex-1">
+                                    <p className={`flex flex-wrap items-center gap-2 text-sm font-medium ${t.heading}`}>
+                                        {permit.type}
+                                        <span className={t.pill}>{permit.status}</span>
+                                    </p>
+                                    <p className={`text-sm tabular-nums ${t.body}`}>
+                                        {formatDate(permit.validFrom)} – {formatDate(permit.validUntil)}
+                                    </p>
+                                    <p className={`break-words text-xs ${t.muted}`}>
+                                        {permit.lot} · ID {permit.id}
+                                    </p>
                                 </div>
-                            </div>
+                                <p className={`shrink-0 text-sm font-semibold tabular-nums ${t.heading}`}>
+                                    {formatCurrency(permit.price)}
+                                </p>
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 )}
             </div>
         </div>
     );
 };
 
-export default PastPermits; 
+export default PastPermits;

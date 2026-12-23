@@ -2,12 +2,12 @@
 
 ## Overview
 
-This guide will help you integrate Google's Gemini 2.5 Flash model into your P4SBU parking management chatbot for intelligent, context-aware responses.
+This guide will help you integrate Google's Gemini 3.8 Flash model into your ParkWise parking management chatbot for intelligent, context-aware responses.
 
 ## Prerequisites
 
 - Node.js and npm installed
-- P4SBU project set up and running
+- ParkWise project set up and running
 - Google account for API access
 
 ## Step 1: Get Gemini API Key
@@ -33,7 +33,7 @@ This guide will help you integrate Google's Gemini 2.5 Flash model into your P4S
 cd server
 
 # Install Google Generative AI package
-npm install @google/generative-ai
+npm install @google/genai
 ```
 
 ## Step 3: Configure Environment Variables
@@ -220,4 +220,4 @@ Modify the prompt engineering in `generateIntentResponse()` method.
 ✅ Fallback system works when API is unavailable
 ✅ No errors in server logs
 
-Your chatbot is now powered by Google's Gemini 2.5 Flash model! 🎉
+Your chatbot is now powered by Google's Gemini 3.8 Flash model! 🎉

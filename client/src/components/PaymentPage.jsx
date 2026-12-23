@@ -6,10 +6,11 @@
 // Commits and pushes are executed after the final version have been made for the specific implementation changes during that coding session. 
 
 import React, { useState, useEffect } from 'react';
-import { FaArrowLeft, FaCreditCard, FaUniversity, FaCheckCircle, FaExclamationCircle, FaIdCard, FaTrash } from 'react-icons/fa';
+import { FaCreditCard, FaUniversity, FaIdCard } from 'react-icons/fa';
 import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { loadStripe } from '@stripe/stripe-js';
 import { PaymentMethodService } from '../utils/api';
+import BookingSteps from './BookingSteps';
 
 /* ============================================================================
       Initialize Stripe once, outside of any component, to avoid re-creating
@@ -391,355 +392,251 @@ const PaymentForm = ({
     // Hide success message if there's a reservation error
     const showPaymentStatus = !hasReservationError && paymentStatus;
 
+    const t = {
+        heading: darkMode ? 'text-white' : 'text-gray-900',
+        body: darkMode ? 'text-gray-300' : 'text-gray-600',
+        muted: darkMode ? 'text-gray-400' : 'text-gray-500',
+        border: darkMode ? 'border-gray-700' : 'border-gray-200',
+        divide: darkMode ? 'divide-gray-700' : 'divide-gray-200',
+        surface: darkMode ? 'bg-gray-800' : 'bg-white',
+        input: darkMode ? 'bg-gray-900 text-white border-gray-600' : 'bg-white text-gray-900 border-gray-300',
+    };
+
+    const isFreeReservation = isParkingFree || paymentMethod === 'existingPermit';
+    const formatTime = (value) => value && !isNaN(new Date(value))
+        ? new Date(value).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : '—';
+
+    const methodOptions = [
+        hasValidPermit && { value: 'existingPermit', label: 'Use my permit', icon: FaIdCard },
+        { value: 'card', label: 'Card', icon: FaCreditCard },
+        { value: 'solar', label: 'SOLAR account', icon: FaUniversity },
+    ].filter(Boolean);
+
+    // A single notice explaining why no payment (or a refund) applies
+    const notice = hasValidPermit && validPermitDetails
+        ? { title: 'Covered by your permit', text: `Permit #${validPermitDetails.permitNumber} is valid until ${formatDate(validPermitDetails.endDate)}. No payment needed.` }
+        : isParkingFree
+            ? { title: 'No charge for this reservation', text: freeReason || 'Parking is free at this time.' }
+            : isSwitchingPermitType && permitToReplace
+                ? { title: "You're switching permit types", text: `Your ${permitToReplace.permitType} permit will be refunded and replaced. New permit: ${price}.` }
+                : null;
+
     return (
-        <div className="w-full animate-fadeIn">
-            {/* Header with back button */}
-            <div className="flex items-center mb-6">
-                <button
-                    onClick={onBackClick}
-                    className="text-red-600 hover:text-red-800 mr-4 flex items-center p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                    disabled={isProcessing}
-                >
-                    <FaArrowLeft className="text-lg" />
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+            <header className="mb-6 space-y-3">
+                <button type="button" onClick={onBackClick} disabled={isProcessing} className={`text-sm hover:underline disabled:opacity-50 ${t.muted}`}>
+                    ← Back to vehicle
                 </button>
-                <h1 className={`text-xl md:text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                    Payment
+                <BookingSteps current={2} darkMode={darkMode} />
+                <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>
+                    {isParkingFree ? 'Confirm your reservation' : 'Payment'}
                 </h1>
-            </div>
+            </header>
 
-            {/* Permit notification if applicable */}
-            {hasValidPermit && validPermitDetails && (
-                <div className={`p-4 rounded-lg mb-6 ${darkMode ? 'bg-green-700' : 'bg-green-100'} ${darkMode ? 'text-white' : 'text-green-800'}`}>
-                    <div className="flex items-start">
-                        <FaIdCard className="mr-2 text-xl mt-1" />
-                        <div>
-                            <p className="font-semibold">You have a valid permit!</p>
-                            <p className="text-sm">Permit #{validPermitDetails.permitNumber} valid until {formatDate(validPermitDetails.endDate)}</p>
-                            <p className="text-sm mt-1">No payment required for this reservation.</p>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Free parking notification based on time rules */}
-            {isParkingFree && !hasValidPermit && (
-                <div className={`p-4 rounded-lg mb-6 ${darkMode ? 'bg-green-700' : 'bg-green-100'} ${darkMode ? 'text-white' : 'text-green-800'}`}>
-                    <div className="flex items-start">
-                        <FaCheckCircle className="mr-2 text-xl mt-1" />
-                        <div>
-                            <p className="font-semibold">Free Parking!</p>
-                            <p className="text-sm">{freeReason || 'No payment required for this reservation.'}</p>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Permit switching notification */}
-            {isSwitchingPermitType && permitToReplace && (
-                <div className={`p-4 rounded-lg mb-6 ${darkMode ? 'bg-blue-700' : 'bg-blue-100'} ${darkMode ? 'text-white' : 'text-blue-800'}`}>
-                    <div className="flex items-start">
-                        <FaExclamationCircle className="mr-2 text-xl mt-1" />
-                        <div>
-                            <p className="font-semibold">You're switching permit types</p>
-                            <p className="text-sm">Your existing {permitToReplace.permitType} permit will be refunded and replaced with a new permit.</p>
-                            <p className="text-sm mt-1">New permit price: {price}</p>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Loading notification for permit check */}
-            {checkingForExistingPermits && (
-                <div className={`p-4 rounded-lg mb-6 ${darkMode ? 'bg-gray-700' : 'bg-gray-100'} ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                    <div className="flex items-center">
-                        <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-blue-500 mr-2"></div>
-                        <p>Checking for existing permits...</p>
-                    </div>
-                </div>
-            )}
-
-            {/* Order summary */}
-            <div className={`p-4 rounded-lg mb-6 ${darkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                <div className="mb-3">
-                    <p className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>Reserving spot at:</p>
-                    <p className={`font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>{lotName}</p>
-                </div>
-
-                <div className="mb-3">
-                    <p className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>Vehicle:</p>
-                    <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                        {vehicleInfo.year} {vehicleInfo.make} {vehicleInfo.model} ({vehicleInfo.color})
-                    </p>
-                    <p className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                        {vehicleInfo.plateNumber} • {vehicleInfo.stateProv || vehicleInfo.state}
-                    </p>
-                </div>
-
-                <div className="pt-3 border-t border-gray-600">
-                    <div className="flex justify-between">
-                        <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>Total:</p>
-                        {isParkingFree ? (
-                            <p className={`font-bold text-lg text-green-500`}>
-                                FREE {freeReason ? `(${freeReason})` : ''}
-                            </p>
-                        ) : (
-                            <p className={`font-bold text-lg ${hasValidPermit ? 'line-through' : ''} ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                {price}
-                            </p>
-                        )}
-                    </div>
-                    {hasValidPermit && !isParkingFree && (
-                        <div className="flex justify-between mt-1">
-                            <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>With permit discount:</p>
-                            <p className={`font-bold text-lg text-green-500`}>FREE</p>
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+                <div className="min-w-0 space-y-4">
+                    {notice && (
+                        <div className={`rounded-md border border-l-4 border-l-sbu px-4 py-3 ${t.border} ${t.surface}`}>
+                            <p className={`font-medium ${t.heading}`}>{notice.title}</p>
+                            <p className={`text-sm ${t.body}`}>{notice.text}</p>
                         </div>
                     )}
-                </div>
-            </div>
 
-            {/* Payment status notification */}
-            {showPaymentStatus && (
-                <div className={`mb-6 px-4 py-5 rounded-lg flex items-center ${paymentStatus === 'success'
-                    ? `${darkMode ? 'bg-green-900/50 text-green-200' : 'bg-green-100 text-green-800'}`
-                    : `${darkMode ? 'bg-red-900/50 text-red-200' : 'bg-red-100 text-red-800'}`
-                    }`}>
-                    <div className="flex-shrink-0 mr-3">
-                        {paymentStatus === 'success' ? (
-                            <FaCheckCircle className="h-6 w-6 text-green-500" />
-                        ) : (
-                            <FaExclamationCircle className="h-6 w-6 text-red-500" />
-                        )}
-                    </div>
-                    <div>
-                        {paymentStatus === 'success' ? (
-                            <p className="font-semibold">Payment Successful!</p>
-                        ) : (
-                            <p className="font-semibold">Payment Failed</p>
-                        )}
-                        <p className="text-sm">
-                            {paymentStatus === 'success'
-                                ? 'Your parking reservation has been confirmed.'
-                                : 'Please check your payment details and try again.'
-                            }
-                        </p>
-                    </div>
-                </div>
-            )}
+                    {checkingForExistingPermits && (
+                        <p className={`text-sm ${t.muted}`} aria-live="polite">Checking your permits…</p>
+                    )}
 
-            {/* Payment form */}
-            {!paymentStatus && (
-                <div className={`p-6 rounded-lg shadow-md ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                    <form onSubmit={handleSubmit}>
-                        {/* Only show payment method selection if parking is not free */}
-                        {!isParkingFree && (
-                            <>
-                                <h2 className={`font-semibold text-lg mb-5 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                    Select Payment Method
-                                </h2>
+                    {showPaymentStatus && (
+                        <div className={`rounded-md border px-4 py-3 ${paymentStatus === 'success' ? t.border : 'border-red-300'} ${t.surface}`} role="alert">
+                            <p className={`font-medium ${paymentStatus === 'success' ? t.heading : 'text-red-600'}`}>
+                                {paymentStatus === 'success' ? 'Payment received' : "Payment didn't go through"}
+                            </p>
+                            <p className={`text-sm ${t.body}`}>
+                                {paymentStatus === 'success'
+                                    ? 'Your reservation is confirmed.'
+                                    : cardError || 'Check your card details and try again.'}
+                            </p>
+                        </div>
+                    )}
 
-                                {/* Payment method selection */}
-                                <div className="flex space-x-4 mb-6">
-                                    {hasValidPermit && (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setPaymentMethod('existingPermit');
-                                                setCardError('');
-                                            }}
-                                            className={`flex-1 p-4 rounded-lg border-2 transition-colors flex flex-col items-center ${paymentMethod === 'existingPermit'
-                                                ? 'border-green-500 bg-green-50 dark:bg-gray-700'
-                                                : 'border-gray-200 dark:border-gray-700'
-                                                }`}
-                                        >
-                                            <FaIdCard className={`text-2xl mb-2 ${paymentMethod === 'existingPermit' ? 'text-green-500' : 'text-gray-500 dark:text-gray-400'}`} />
-                                            <span className={`font-medium ${paymentMethod === 'existingPermit' ? 'text-green-500' : darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                                Use Existing Permit
-                                            </span>
-                                        </button>
+                    {!paymentStatus && (
+                        <form onSubmit={handleSubmit} className={`rounded-md border p-5 ${t.border} ${t.surface}`}>
+                            {!isParkingFree && (
+                                <fieldset>
+                                    <legend className={`mb-2 text-sm font-medium ${t.heading}`}>Pay with</legend>
+                                    <div className={`inline-flex flex-wrap rounded-md border p-0.5 ${t.border}`}>
+                                        {methodOptions.map(option => (
+                                            <button
+                                                key={option.value}
+                                                type="button"
+                                                aria-pressed={paymentMethod === option.value}
+                                                onClick={() => {
+                                                    setPaymentMethod(option.value);
+                                                    setCardError('');
+                                                }}
+                                                className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium transition-colors ${paymentMethod === option.value
+                                                    ? (darkMode ? 'bg-gray-100 text-gray-900' : 'bg-gray-900 text-white')
+                                                    : `${t.body} ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`
+                                                    }`}
+                                            >
+                                                <option.icon className="size-3.5" aria-hidden="true" />
+                                                {option.label}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    {paymentMethod === 'card' && (
+                                        <div className="mt-5 space-y-4">
+                                            {loadingSavedCards && savedPaymentMethods.length === 0 && (
+                                                <p className={`text-sm ${t.muted}`}>Loading saved cards…</p>
+                                            )}
+
+                                            {savedPaymentMethods.length > 0 && (
+                                                <div>
+                                                    <div className="mb-2 flex items-baseline justify-between">
+                                                        <span className={`text-sm font-medium ${t.heading}`}>Saved cards</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={showNewCardForm ? () => handleSelectSavedCard(selectedSavedCard || savedPaymentMethods[0]) : handleShowNewCardForm}
+                                                            className="text-sm font-medium text-sbu hover:underline"
+                                                        >
+                                                            {showNewCardForm ? 'Use a saved card' : 'Use a new card'}
+                                                        </button>
+                                                    </div>
+                                                    {!showNewCardForm && (
+                                                        <ul className={`divide-y rounded-md border ${t.border} ${t.divide}`} role="radiogroup" aria-label="Saved cards">
+                                                            {savedPaymentMethods.map(card => {
+                                                                const selected = selectedSavedCard?.id === card.id;
+                                                                return (
+                                                                    <li key={card.id}>
+                                                                        <button
+                                                                            type="button"
+                                                                            role="radio"
+                                                                            aria-checked={selected}
+                                                                            onClick={() => handleSelectSavedCard(card)}
+                                                                            className={`flex w-full items-center gap-3 border-l-2 px-4 py-3 text-left ${selected
+                                                                                ? `border-l-sbu ${darkMode ? 'bg-gray-700/40' : 'bg-gray-50'}`
+                                                                                : `border-l-transparent ${darkMode ? 'hover:bg-gray-700/30' : 'hover:bg-gray-50'}`
+                                                                                }`}
+                                                                        >
+                                                                            <span className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${selected ? 'border-sbu' : darkMode ? 'border-gray-500' : 'border-gray-400'}`}>
+                                                                                {selected && <span className="size-2 rounded-full bg-sbu" />}
+                                                                            </span>
+                                                                            <span className={`flex-1 text-sm font-medium ${t.heading}`}>
+                                                                                {card.brand.charAt(0).toUpperCase() + card.brand.slice(1)} •••• {card.last4}
+                                                                            </span>
+                                                                            <span className={`text-xs ${t.muted}`}>
+                                                                                {card.isDefault && 'Default · '}Exp. {card.exp_month}/{card.exp_year}
+                                                                            </span>
+                                                                        </button>
+                                                                    </li>
+                                                                );
+                                                            })}
+                                                        </ul>
+                                                    )}
+                                                </div>
+                                            )}
+
+                                            {showNewCardForm && (
+                                                <div>
+                                                    <label htmlFor="card-element" className={`mb-1.5 block text-sm font-medium ${t.heading}`}>
+                                                        Card details
+                                                    </label>
+                                                    <div className={`rounded-md border px-3 py-2.5 ${t.input} ${cardError ? 'border-red-500' : ''}`}>
+                                                        <CardElement
+                                                            id="card-element"
+                                                            options={{
+                                                                style: {
+                                                                    base: {
+                                                                        color: darkMode ? '#ffffff' : '#111827',
+                                                                        fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+                                                                        fontSmoothing: 'antialiased',
+                                                                        fontSize: '15px',
+                                                                        '::placeholder': { color: darkMode ? '#9ca3af' : '#9ca3af' }
+                                                                    },
+                                                                    invalid: { color: '#dc2626', iconColor: '#dc2626' }
+                                                                }
+                                                            }}
+                                                            onChange={handleCardChange}
+                                                        />
+                                                    </div>
+                                                    {cardError && <p className="mt-1 text-sm text-red-600" role="alert">{cardError}</p>}
+                                                </div>
+                                            )}
+                                        </div>
                                     )}
 
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setPaymentMethod('card');
-                                            setCardError('');
-                                        }}
-                                        className={`flex-1 p-4 rounded-lg border-2 transition-colors flex flex-col items-center ${paymentMethod === 'card'
-                                            ? 'border-red-500 bg-red-50 dark:bg-gray-700'
-                                            : 'border-gray-200 dark:border-gray-700'
-                                            }`}
-                                    >
-                                        <FaCreditCard className={`text-2xl mb-2 ${paymentMethod === 'card' ? 'text-red-500' : 'text-gray-500 dark:text-gray-400'}`} />
-                                        <span className={`font-medium ${paymentMethod === 'card' ? 'text-red-500' : darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                            Credit Card
-                                        </span>
-                                    </button>
+                                    {paymentMethod === 'solar' && (
+                                        <div className="mt-5">
+                                            <label htmlFor="solar-id" className={`mb-1.5 block text-sm font-medium ${t.heading}`}>SOLAR ID</label>
+                                            <input
+                                                type="text"
+                                                id="solar-id"
+                                                inputMode="numeric"
+                                                placeholder="e.g. 112345678"
+                                                className={`w-full max-w-xs rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sbu/40 ${t.input}`}
+                                            />
+                                            <p className={`mt-1 text-xs ${t.muted}`}>The charge is added to your student account bill.</p>
+                                        </div>
+                                    )}
+                                </fieldset>
+                            )}
 
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setPaymentMethod('solar');
-                                            setCardError('');
-                                        }}
-                                        className={`flex-1 p-4 rounded-lg border-2 transition-colors flex flex-col items-center ${paymentMethod === 'solar'
-                                            ? 'border-blue-500 bg-blue-50 dark:bg-gray-700'
-                                            : 'border-gray-200 dark:border-gray-700'
-                                            }`}
-                                    >
-                                        <FaUniversity className={`text-2xl mb-2 ${paymentMethod === 'solar' ? 'text-blue-500' : 'text-gray-500 dark:text-gray-400'}`} />
-                                        <span className={`font-medium ${paymentMethod === 'solar' ? 'text-blue-500' : darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                            SOLAR Account
-                                        </span>
-                                    </button>
-                                </div>
-
-                                {/* Show the appropriate payment form based on paymentMethod */}
-                                {paymentMethod === 'card' && (
-                                    <div className="space-y-5">
-                                        {/* Saved Payment Methods */}
-                                        {savedPaymentMethods.length > 0 && (
-                                            <div className="mb-4">
-                                                <div className="flex justify-between items-center mb-2">
-                                                    <label className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                                        Saved Cards
-                                                    </label>
-                                                    <button
-                                                        type="button"
-                                                        onClick={handleShowNewCardForm}
-                                                        className={`text-sm ${darkMode ? 'text-blue-400' : 'text-blue-600'} hover:underline`}
-                                                    >
-                                                        {showNewCardForm ? 'Use saved card' : 'Use new card'}
-                                                    </button>
-                                                </div>
-
-                                                {loadingSavedCards ? (
-                                                    <div className="flex items-center justify-center p-4">
-                                                        <div className={`animate-spin rounded-full h-4 w-4 border-b-2 ${darkMode ? 'border-white' : 'border-gray-900'}`}></div>
-                                                        <span className="ml-2 text-sm">Loading saved cards...</span>
-                                                    </div>
-                                                ) : (
-                                                    <div className={showNewCardForm ? 'hidden' : 'space-y-2'}>
-                                                        {savedPaymentMethods.map(card => (
-                                                            <div
-                                                                key={card.id}
-                                                                onClick={() => handleSelectSavedCard(card)}
-                                                                className={`flex items-center justify-between p-3 rounded-md cursor-pointer ${selectedSavedCard && selectedSavedCard.id === card.id
-                                                                    ? darkMode ? 'bg-blue-800' : 'bg-blue-100'
-                                                                    : darkMode ? 'bg-gray-700 hover:bg-gray-600' : 'bg-gray-50 hover:bg-gray-100'
-                                                                    }`}
-                                                            >
-                                                                <div className="flex items-center">
-                                                                    <FaCreditCard className={`text-xl mr-3 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`} />
-                                                                    <div>
-                                                                        <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                                                            {card.brand.charAt(0).toUpperCase() + card.brand.slice(1)} •••• {card.last4}
-                                                                        </p>
-                                                                        <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                                            Expires {card.exp_month}/{card.exp_year}
-                                                                            {card.isDefault && <span className="ml-2 text-green-500">Default</span>}
-                                                                        </p>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
-
-                                        {/* Card Details Input */}
-                                        {showNewCardForm && (
-                                            <div>
-                                                <label
-                                                    htmlFor="card-element"
-                                                    className={`block mb-2 font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}
-                                                >
-                                                    Card Details
-                                                </label>
-                                                <div className={`p-3 rounded-md border ${darkMode
-                                                    ? 'bg-gray-700 text-white border-gray-600'
-                                                    : 'bg-gray-50 text-gray-900 border-gray-300'
-                                                    } ${cardError ? 'border-red-500' : ''}`}>
-                                                    <CardElement
-                                                        id="card-element"
-                                                        options={{
-                                                            style: {
-                                                                base: {
-                                                                    color: darkMode ? '#ffffff' : '#32325d',
-                                                                    fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
-                                                                    fontSmoothing: 'antialiased',
-                                                                    fontSize: '16px',
-                                                                    '::placeholder': {
-                                                                        color: darkMode ? '#aaaaaa' : '#aab7c4'
-                                                                    }
-                                                                },
-                                                                invalid: {
-                                                                    color: '#fa755a',
-                                                                    iconColor: '#fa755a'
-                                                                }
-                                                            }
-                                                        }}
-                                                        onChange={handleCardChange}
-                                                    />
-                                                </div>
-                                                {cardError && (
-                                                    <p className="mt-2 text-sm text-red-500">{cardError}</p>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-
-                                {paymentMethod === 'solar' && (
-                                    <div>
-                                        <label
-                                            htmlFor="solar-id"
-                                            className={`block mb-2 font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}
-                                        >
-                                            SOLAR ID
-                                        </label>
-                                        <input
-                                            type="text"
-                                            id="solar-id"
-                                            placeholder="Your SOLAR ID (e.g. 123456789)"
-                                            className={`w-full p-3 rounded-md border ${darkMode
-                                                ? 'bg-gray-700 text-white border-gray-600'
-                                                : 'bg-gray-50 text-gray-900 border-gray-300'
-                                                }`}
-                                        />
-                                    </div>
-                                )}
-                            </>
-                        )}
-
-                        <div className="mt-6">
-                            <button
-                                type="submit"
-                                disabled={isProcessing}
-                                className={`w-full py-3 px-4 rounded-md font-medium shadow-md transition-colors ${isProcessing
-                                    ? 'bg-gray-500 cursor-not-allowed'
-                                    : paymentMethod === 'existingPermit' || isParkingFree
-                                        ? 'bg-green-600 hover:bg-green-700 text-white'
-                                        : 'bg-red-600 hover:bg-red-700 text-white'
-                                    }`}
-                            >
-                                {isProcessing ? (
-                                    <div className="flex items-center justify-center">
-                                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-                                        Processing...
-                                    </div>
-                                ) : isParkingFree || paymentMethod === 'existingPermit' ? (
-                                    'Confirm Free Reservation'
-                                ) : (
-                                    `Pay ${price}`
-                                )}
-                            </button>
-                        </div>
-                    </form>
+                            <div className={`flex flex-col-reverse sm:flex-row sm:justify-end gap-3 ${isParkingFree ? '' : `mt-6 border-t pt-5 ${t.border}`}`}>
+                                <button
+                                    type="button"
+                                    onClick={onBackClick}
+                                    disabled={isProcessing}
+                                    className={`rounded-md border px-4 py-2.5 text-sm font-medium disabled:opacity-50 ${darkMode ? 'border-gray-600 text-gray-200 hover:bg-gray-700' : 'border-gray-300 text-gray-800 hover:bg-gray-50'}`}
+                                >
+                                    Back
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={isProcessing || (paymentMethod === 'card' && !isFreeReservation && !stripe)}
+                                    className="rounded-md bg-sbu px-5 py-2.5 text-sm font-medium text-white hover:bg-sbu-dark disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {isProcessing
+                                        ? 'Processing…'
+                                        : isFreeReservation ? 'Confirm reservation' : `Pay ${price}`}
+                                </button>
+                            </div>
+                        </form>
+                    )}
                 </div>
-            )}
+
+                <aside className={`rounded-md border lg:sticky lg:top-20 ${t.border} ${t.surface}`}>
+                    <h2 className={`border-b px-4 py-3 font-semibold ${t.border} ${t.heading}`}>Order summary</h2>
+                    <dl className="space-y-2 px-4 py-3 text-sm">
+                        {[
+                            ['Lot', lotName],
+                            ['Arrive', formatTime(startDateTime)],
+                            ['Leave', formatTime(endDateTime)],
+                            ['Vehicle', [vehicleInfo.year, vehicleInfo.make, vehicleInfo.model].filter(Boolean).join(' ')],
+                            ['Plate', `${vehicleInfo.plateNumber} · ${vehicleInfo.stateProv || vehicleInfo.state}`],
+                        ].map(([label, value]) => (
+                            <div key={label} className="flex justify-between gap-4">
+                                <dt className={t.muted}>{label}</dt>
+                                <dd className={`text-right ${t.heading}`}>{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                    <div className={`flex items-baseline justify-between border-t px-4 py-3 ${t.border}`}>
+                        <span className={`text-sm ${t.muted}`}>Total</span>
+                        <span className="text-right">
+                            {isFreeReservation && !isParkingFree && (
+                                <span className={`mr-2 text-sm line-through ${t.muted}`}>{price}</span>
+                            )}
+                            <span className={`text-2xl font-semibold tabular-nums ${t.heading}`}>
+                                {isFreeReservation ? 'Free' : price}
+                            </span>
+                        </span>
+                    </div>
+                </aside>
+            </div>
         </div>
     );
 };
 
-export default PaymentPage; 
+export default PaymentPage;

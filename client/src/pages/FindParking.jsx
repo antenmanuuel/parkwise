@@ -8,6 +8,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LotService, ReservationService, PermitService, CarService, AuthService } from '../utils/api';
 import ResultsView from '../components/ResultsView';
+import BookingSteps from '../components/BookingSteps';
 import LotDetailsView from '../components/LotDetailsView';
 import CarInfoForm from '../components/CarInfoForm';
 import PaymentPage from '../components/PaymentPage';
@@ -21,7 +22,8 @@ import { MAPBOX_TOKEN } from '../utils/env';
 import { calculatePathDistances } from '../utils/pathFinding';
 // Import SBU locations data
 import { sbuLocations, searchSbuLocations } from '../utils/sbuLocations';
-import { FaCar, FaWalking, FaBus, FaParking, FaDollarSign, FaCheckCircle } from 'react-icons/fa';
+import { lotCode } from '../utils/lots';
+import { FaCar, FaWalking, FaBus } from 'react-icons/fa';
 
 // Verify token is available - developers will see this error in console
 if (!MAPBOX_TOKEN) {
@@ -45,9 +47,10 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
     // Location states - Default to Stony Brook University
     const [selectedLocation, setSelectedLocation] = useState(null);
     const [mapCenter, setMapCenter] = useState({
-        longitude: -73.1259,
-        latitude: 40.9148,
-        zoom: 14
+        // Centered to fit West, South and East Campus lots
+        longitude: -73.1225,
+        latitude: 40.9115,
+        zoom: 13.6
     });
 
     // Parking spots
@@ -113,6 +116,16 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
     // Add state for existing reservations
     const [existingReservations, setExistingReservations] = useState([]);
     const [checkingExistingReservations, setCheckingExistingReservations] = useState(false);
+
+    // All active lots, shown on the search map before a search is run
+    const [mapLots, setMapLots] = useState([]);
+    useEffect(() => {
+        LotService.getAll({ status: 'Active' }, 1, 200).then(result => {
+            if (result.success) {
+                setMapLots(result.data.lots.filter(lot => lot.location?.latitude && lot.location?.longitude));
+            }
+        });
+    }, []);
 
     // Add a useEffect to check for existing reservations when component loads
     useEffect(() => {
@@ -391,7 +404,8 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                 userType: userType
             };
 
-            const result = await LotService.getAll(filters);
+            // Request every lot so the map shows all of them, not just the first page
+            const result = await LotService.getAll(filters, 1, 200);
 
             if (result.success) {
                 const activeLots = result.data.lots.filter(lot => lot.status === 'Active');
@@ -423,11 +437,11 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                         evChargingRate: lot.evChargingRate || 0,
                         idleChargingFee: lot.idleChargingFee || 0,
                         isEV: lot.features?.isEV || false,
-                        price: lot.features?.isEV
-                            ? `$${lot.evChargingRate}/hr (EV)`
-                            : lot.rateType === 'Hourly'
-                                ? `$${lot.hourlyRate}/hr`
-                                : `$${lot.semesterRate}/semester with permit`,
+                        price: lot.rateType === 'Hourly'
+                            ? `$${Number(lot.hourlyRate).toFixed(2)}/hr`
+                            : lot.semesterRate > 0
+                                ? `$${lot.semesterRate}/semester with permit`
+                                : 'Permit required',
                         status: lot.status
                     };
                 });
@@ -621,11 +635,11 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                     evChargingRate: lot.evChargingRate || 0,
                     idleChargingFee: lot.idleChargingFee || 0,
                     isEV: lot.features?.isEV || false,
-                    price: lot.features?.isEV
-                        ? `$${lot.evChargingRate}/hr (EV)`
-                        : lot.rateType === 'Hourly'
-                            ? `$${lot.hourlyRate}/hr`
-                            : `$${lot.semesterRate}/semester with permit`,
+                    price: lot.rateType === 'Hourly'
+                        ? `$${Number(lot.hourlyRate).toFixed(2)}/hr`
+                        : lot.semesterRate > 0
+                            ? `$${lot.semesterRate}/semester with permit`
+                            : 'Permit required',
                     status: lot.status,
                     // Include any additional fields from the backend that might be useful
                     lastUpdated: new Date(lot.updatedAt || Date.now()).toLocaleString() // Use real update date
@@ -815,8 +829,8 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                 delete normalizedCarData.state;
             }
 
-            // For new users, save the car to their profile first
-            if (isAuthenticated && !carData.carId) {
+            // Save a newly entered car to the user's profile when they asked to
+            if (isAuthenticated && !carData.carId && carData.saveAsPrimary) {
                 try {
                     // Check first if car already exists
                     const existingCars = await CarService.getUserCars();
@@ -1118,11 +1132,10 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
             console.log("Reservation creation response:", result);
 
             if (result.success) {
-                // Store the full reservation response for the confirmation screen
-                setReservationResponse(result.data);
-
-                // Use real reservation ID from backend if available
-                setReservationId(result.data.reservationId || 'RES' + Math.floor(Math.random() * 1000000));
+                // The API wraps the saved reservation as { success, message, data: { reservation, permit, permitSwitched } }
+                const reservationPayload = result.data.data || result.data;
+                setReservationResponse(reservationPayload);
+                setReservationId(reservationPayload.reservation?.reservationId || null);
                 setError('');
                 // Only show confirmation on success
                 setCurrentView('confirmation');
@@ -1246,323 +1259,218 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
         );
     };
 
+    // Shared styling for the search and results views
+    const t = {
+        heading: darkMode ? 'text-white' : 'text-gray-900',
+        body: darkMode ? 'text-gray-300' : 'text-gray-600',
+        muted: darkMode ? 'text-gray-400' : 'text-gray-500',
+        border: darkMode ? 'border-gray-700' : 'border-gray-200',
+        surface: darkMode ? 'bg-gray-800' : 'bg-white',
+        label: `block text-sm font-medium mb-1.5 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`,
+    };
+    const inputClass = (hasError) => `w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sbu/40 ${darkMode
+        ? 'bg-gray-900 text-white border-gray-600 [color-scheme:dark]'
+        : 'bg-white text-gray-900 border-gray-300 [color-scheme:light]'
+        } ${hasError ? 'border-red-500' : ''}`;
+    const fieldError = (message) => message && (
+        <p className="mt-1 text-sm text-red-600" role="alert">{message}</p>
+    );
+
+    const existingReservationBanner = existingReservations.length > 0 && (
+        <div className={`mb-6 flex flex-col sm:flex-row sm:items-center gap-3 rounded-md border border-l-4 border-l-sbu px-4 py-3 ${t.border} ${t.surface}`}>
+            <div className="flex-1">
+                <p className={`font-medium ${t.heading}`}>You already have an active reservation</p>
+                <p className={`text-sm ${t.body}`}>Finish or cancel it before booking another space.</p>
+            </div>
+            <button
+                onClick={() => navigate('/dashboard')}
+                className="rounded-md bg-sbu px-4 py-2 text-sm font-medium text-white hover:bg-sbu-dark"
+            >
+                View my reservation
+            </button>
+        </div>
+    );
+
     // Render appropriate view based on state
     const renderContent = () => {
         switch (currentView) {
             case 'search':
                 return (
-                    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
-                        {/* Show banner if user has existing reservations */}
-                        {existingReservations.length > 0 && (
-                            <div className={`mb-8 p-6 rounded-lg ${darkMode ? 'bg-red-900/50 border border-red-800 text-red-200' : 'bg-red-50 border border-red-200 text-red-800'}`}>
-                                <div className="flex flex-col md:flex-row items-center justify-between">
-                                    <div className="flex items-center mb-4 md:mb-0">
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 mr-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                                        </svg>
-                                        <div>
-                                            <h3 className="text-lg font-bold">You Already Have an Active Reservation</h3>
-                                            <p className="mt-1">You must complete or cancel your existing reservation before creating a new one.</p>
-                                        </div>
+                    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+                        {existingReservationBanner}
+
+                        <header className="mb-6">
+                            <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>Find parking</h1>
+                            <p className={`mt-1 ${t.body}`}>
+                                Choose where you're going and when. We'll list lots by walking distance.
+                            </p>
+                        </header>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-6 items-start">
+                            <form onSubmit={handleSearch} noValidate className={`rounded-md border p-5 space-y-5 ${t.border} ${t.surface}`}>
+                                <div>
+                                    <label htmlFor="address" className={t.label}>Destination</label>
+                                    <div className="relative">
+                                        <input
+                                            type="text"
+                                            id="address"
+                                            name="address"
+                                            placeholder="Building name, e.g. Javits"
+                                            value={address}
+                                            onChange={handleAddressChange}
+                                            className={inputClass(formErrors.address)}
+                                            autoComplete="off"
+                                        />
+                                        {showSbuSuggestions && sbuSuggestions.length > 0 && (
+                                            <ul className={`absolute z-50 mt-1 w-full max-h-56 overflow-y-auto rounded-md border shadow-lg ${t.border} ${t.surface}`}>
+                                                {sbuSuggestions.slice(0, 6).map(location => (
+                                                    <li key={location.name}>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleSbuLocationSelect(location)}
+                                                            className={`w-full px-3 py-2 text-left text-sm ${t.heading} ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-50'}`}
+                                                        >
+                                                            {location.name}
+                                                        </button>
+                                                    </li>
+                                                ))}
+                                                {sbuSuggestions.length > 6 && (
+                                                    <li className={`px-3 py-2 text-xs ${t.muted}`}>{sbuSuggestions.length - 6} more — keep typing</li>
+                                                )}
+                                            </ul>
+                                        )}
                                     </div>
-                                    <button
-                                        onClick={() => navigate('/dashboard')}
-                                        className={`px-4 py-2 rounded-md ${darkMode ? 'bg-blue-600 hover:bg-blue-700' : 'bg-blue-500 hover:bg-blue-600'} text-white font-medium transition-colors`}
-                                    >
-                                        View My Reservations
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Hero Section */}
-                        <div className="relative mb-10">
-                            {/* Decorative elements */}
-                            <div className="absolute -top-10 -right-10 w-40 h-40 bg-red-600 opacity-5 rounded-full blur-2xl"></div>
-                            <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-blue-500 opacity-5 rounded-full blur-2xl"></div>
-
-                            <div className="text-center relative z-10">
-                                <div className="inline-block mb-4">
-                                    <span className={`inline-flex items-center justify-center p-3 ${darkMode ? 'bg-red-900/30 text-red-400' : 'bg-red-50 text-red-600'} rounded-xl`}>
-                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 0 0 2.25-2.25V6.75a2.25 2.25 0 0 0-2.25-2.25H6.75A2.25 2.25 0 0 0 4.5 6.75v10.5a2.25 2.25 0 0 0 2.25 2.25Zm.75-12h9v9h-9v-9Z" />
-                                        </svg>
-                                    </span>
-                                </div>
-                                <h1 className={`text-4xl md:text-5xl font-bold mb-4 tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                    Find Parking
-                                </h1>
-                                <p className={`text-xl md:text-2xl max-w-3xl mx-auto ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                                    Search for parking spots near your location or a specific address
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                            {/* Search Form */}
-                            <div className={`rounded-2xl overflow-hidden shadow-lg ${darkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-100'}`}>
-                                <div className="p-8 relative">
-                                    {/* Decorative accent */}
-                                    <div className="absolute top-0 right-0 h-1 w-24 bg-gradient-to-l from-red-600 to-red-400"></div>
-
-                                    <form onSubmit={handleSearch} className="space-y-6">
-                                        <div>
-                                            <label htmlFor="address" className={`block text-sm font-medium mb-2 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                                Address
-                                            </label>
-                                            <div className="relative">
-                                                <div className={`absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                                                        <path fillRule="evenodd" d="M9.69 18.933l.003.001C9.89 19.02 10 19 10 19s.11.02.308-.066l.002-.001.006-.003.018-.008a5.741 5.741 0 00.281-.14c.186-.096.446-.24.757-.433.62-.384 1.445-.966 2.274-1.765C15.302 14.988 17 12.493 17 9A7 7 0 103 9c0 3.492 1.698 5.988 3.355 7.584a13.731 13.731 0 002.273 1.765 11.842 11.842 0 00.976.544l.062.029.018.008.006.003zM10 11.25a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5z" clipRule="evenodd" />
-                                                    </svg>
-                                                </div>
-                                                <input
-                                                    type="text"
-                                                    id="address"
-                                                    name="address"
-                                                    placeholder="Enter Stony Brook location"
-                                                    value={address}
-                                                    onChange={handleAddressChange}
-                                                    className={`pl-10 w-full px-4 py-3 rounded-lg ${darkMode ? 'bg-gray-700 text-white border-gray-600' : 'bg-white text-gray-900 border-gray-300'} 
-                                                    border ${formErrors.address ? 'border-red-500' : ''} 
-                                                    focus:outline-none focus:ring-2 ${darkMode ? 'focus:ring-red-400' : 'focus:ring-red-600'}`}
-                                                    autoComplete="off"
-                                                />
-                                                {/* SBU Location Suggestions */}
-                                                {showSbuSuggestions && sbuSuggestions.length > 0 && (
-                                                    <div className={`mt-1 absolute z-50 w-full rounded-lg overflow-hidden shadow-lg ${darkMode ? 'bg-gray-700 text-white' : 'bg-white text-gray-900'}`}>
-                                                        <ul className="max-h-40 overflow-y-auto">
-                                                            {sbuSuggestions.slice(0, 5).map((location, index) => (
-                                                                <li
-                                                                    key={`sbu-${index}`}
-                                                                    className={`px-4 py-2 cursor-pointer hover:${darkMode ? 'bg-gray-600' : 'bg-gray-100'} transition-colors border-b ${darkMode ? 'border-gray-600' : 'border-gray-100'}`}
-                                                                    onClick={() => handleSbuLocationSelect(location)}
-                                                                >
-                                                                    <div className="font-medium">{location.name}</div>
-                                                                </li>
-                                                            ))}
-                                                            {sbuSuggestions.length > 5 && (
-                                                                <li className="px-4 py-2 text-xs text-gray-500 italic">
-                                                                    {sbuSuggestions.length - 5} more results...
-                                                                </li>
-                                                            )}
-                                                        </ul>
-                                                    </div>
-                                                )}
-                                            </div>
-                                            {formErrors.address && (
-                                                <p className="mt-1 text-sm text-red-500 flex items-center">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 mr-1">
-                                                        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
-                                                    </svg>
-                                                    {formErrors.address}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                            <div>
-                                                <label htmlFor="date" className={`block text-sm font-medium mb-2 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                                    Date
-                                                </label>
-                                                <div className="relative">
-                                                    <div className={`absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                                                            <path fillRule="evenodd" d="M5.75 2a.75.75 0 01.75.75V4h7V2.75a.75.75 0 011.5 0V4h.25A2.75 2.75 0 0118 6.75v8.5A2.75 2.75 0 0115.25 18H4.75A2.75 2.75 0 012 15.25v-8.5A2.75 2.75 0 014.75 4H5V2.75A.75.75 0 015.75 2zm-1 5.5c-.69 0-1.25.56-1.25 1.25v6.5c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25v-6.5c0-.69-.56-1.25-1.25-1.25H4.75z" clipRule="evenodd" />
-                                                        </svg>
-                                                    </div>
-                                                    <input
-                                                        type="date"
-                                                        id="date"
-                                                        placeholder="Select date"
-                                                        value={date}
-                                                        onChange={(e) => {
-                                                            setDate(e.target.value);
-                                                            if (e.target.value) {
-                                                                setFormErrors(prev => ({ ...prev, date: '' }));
-                                                            }
-                                                        }}
-                                                        min={new Date().toLocaleDateString('en-CA')}
-                                                        className={`pl-10 w-full px-4 py-3 rounded-lg ${darkMode
-                                                            ? 'bg-gray-700 text-white border-gray-600 focus:ring-red-400 [color-scheme:dark]'
-                                                            : 'bg-white text-gray-900 border-gray-300 focus:ring-red-600 [color-scheme:light]'
-                                                            } border focus:outline-none focus:ring-2 ${formErrors.date ? 'border-red-500' : ''}`}
-                                                    />
-                                                </div>
-                                                {formErrors.date && (
-                                                    <p className="mt-1 text-sm text-red-500 flex items-center">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 mr-1">
-                                                            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
-                                                        </svg>
-                                                        {formErrors.date}
-                                                    </p>
-                                                )}
-                                            </div>
-
-                                            <div>
-                                                <label htmlFor="startTime" className={`block text-sm font-medium mb-2 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                                    Start Time
-                                                </label>
-                                                <div className="relative">
-                                                    <div className={`absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                                                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm.75-13a.75.75 0 00-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 000-1.5h-3.25V5z" clipRule="evenodd" />
-                                                        </svg>
-                                                    </div>
-                                                    <input
-                                                        type="time"
-                                                        id="startTime"
-                                                        placeholder="Select start time"
-                                                        value={startTime}
-                                                        onChange={(e) => {
-                                                            setStartTime(e.target.value);
-                                                            if (e.target.value) {
-                                                                setFormErrors(prev => ({ ...prev, startTime: '' }));
-                                                            }
-                                                        }}
-                                                        className={`pl-10 w-full px-4 py-3 rounded-lg ${darkMode
-                                                            ? 'bg-gray-700 text-white border-gray-600 focus:ring-red-400 [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert'
-                                                            : 'bg-white text-gray-900 border-gray-300 focus:ring-red-600 [color-scheme:light]'
-                                                            } border focus:outline-none focus:ring-2 ${formErrors.startTime ? 'border-red-500' : ''}`}
-                                                    />
-                                                </div>
-                                                {formErrors.startTime && (
-                                                    <p className="mt-1 text-sm text-red-500 flex items-center">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 mr-1">
-                                                            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
-                                                        </svg>
-                                                        {formErrors.startTime}
-                                                    </p>
-                                                )}
-                                            </div>
-
-                                            <div>
-                                                <label htmlFor="endTime" className={`block text-sm font-medium mb-2 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                                    End Time
-                                                </label>
-                                                <div className="relative">
-                                                    <div className={`absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                                                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm.75-13a.75.75 0 00-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 000-1.5h-3.25V5z" clipRule="evenodd" />
-                                                        </svg>
-                                                    </div>
-                                                    <input
-                                                        type="time"
-                                                        id="endTime"
-                                                        placeholder="Select end time"
-                                                        value={endTime}
-                                                        onChange={(e) => {
-                                                            setEndTime(e.target.value);
-                                                            if (e.target.value) {
-                                                                setFormErrors(prev => ({ ...prev, endTime: '' }));
-                                                            }
-                                                        }}
-                                                        className={`pl-10 w-full px-4 py-3 rounded-lg ${darkMode
-                                                            ? 'bg-gray-700 text-white border-gray-600 focus:ring-red-400 [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert'
-                                                            : 'bg-white text-gray-900 border-gray-300 focus:ring-red-600 [color-scheme:light]'
-                                                            } border focus:outline-none focus:ring-2 ${formErrors.endTime ? 'border-red-500' : ''}`}
-                                                    />
-                                                </div>
-                                                {formErrors.endTime && (
-                                                    <p className="mt-1 text-sm text-red-500 flex items-center">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 mr-1">
-                                                            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
-                                                        </svg>
-                                                        {formErrors.endTime}
-                                                    </p>
-                                                )}
-                                            </div>
-
-                                            <div>
-                                                <label htmlFor="duration" className={`block text-sm font-medium mb-2 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                                    Duration
-                                                </label>
-                                                <div className="relative">
-                                                    <div className={`absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                                                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm.75-13a.75.75 0 00-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 000-1.5h-3.25V5z" clipRule="evenodd" />
-                                                        </svg>
-                                                    </div>
-                                                    <input
-                                                        type="text"
-                                                        id="duration"
-                                                        placeholder=""
-                                                        value={duration}
-                                                        readOnly
-                                                        className={`pl-10 w-full px-4 py-3 rounded-lg ${darkMode
-                                                            ? 'bg-gray-700 text-white border-gray-600'
-                                                            : 'bg-white text-gray-900 border-gray-300'
-                                                            } border ${formErrors.duration ? 'border-red-500' : ''}`}
-                                                    />
-                                                </div>
-                                                {formErrors.duration && (
-                                                    <p className="mt-1 text-sm text-red-500 flex items-center">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 mr-1">
-                                                            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
-                                                        </svg>
-                                                        {formErrors.duration}
-                                                    </p>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        <button
-                                            type="submit"
-                                            disabled={searching}
-                                            className={`w-full py-3 px-4 rounded-lg text-white font-medium shadow-md transform transition-all hover:-translate-y-1 hover:shadow-lg
-                                            ${searching
-                                                    ? 'bg-gray-400 cursor-not-allowed'
-                                                    : 'bg-red-600 hover:bg-red-700'}`}
-                                        >
-                                            {searching ? (
-                                                <div className="flex items-center justify-center">
-                                                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                    </svg>
-                                                    Searching...
-                                                </div>
-                                            ) : 'Search for Parking'}
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
-
-                            {/* Map Section */}
-                            <div className="h-[600px] rounded-lg overflow-hidden shadow-md">
-                                <ReactMapGL
-                                    key={`map-${currentView}-${transportMode}-${Date.now()}`}
-                                    mapboxAccessToken={MAPBOX_TOKEN}
-                                    initialViewState={mapCenter}
-                                    style={{ width: '100%', height: '100%' }}
-                                    mapStyle="mapbox://styles/mapbox/outdoors-v12"
-                                >
-                                    <GeolocateControl position="top-right" />
-                                    <NavigationControl position="top-right" />
-
-                                    {/* Add SBU location markers - show all locations */}
-                                    {sbuLocations.map((location, index) => (
-                                        <Marker
-                                            key={`marker-${index}`}
-                                            longitude={location.coordinates[0]}
-                                            latitude={location.coordinates[1]}
-                                            color="#dc2626"
-                                            scale={0.7}
-                                            onClick={(e) => {
-                                                e.originalEvent.stopPropagation();
-                                                handleSbuLocationSelect(location);
-                                            }}
-                                        />
-                                    ))}
-
-                                    {selectedLocation && (
-                                        <Marker
-                                            longitude={selectedLocation.coordinates[1]}
-                                            latitude={selectedLocation.coordinates[0]}
-                                            color="#dc2626" // Red color to match theme
-                                        />
+                                    {fieldError(formErrors.address) || (
+                                        <p className={`mt-1 text-xs ${t.muted}`}>Or click a building on the map.</p>
                                     )}
-                                </ReactMapGL>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="date" className={t.label}>Date</label>
+                                    <input
+                                        type="date"
+                                        id="date"
+                                        value={date}
+                                        onChange={(e) => {
+                                            setDate(e.target.value);
+                                            if (e.target.value) setFormErrors(prev => ({ ...prev, date: '' }));
+                                        }}
+                                        min={new Date().toLocaleDateString('en-CA')}
+                                        className={inputClass(formErrors.date)}
+                                    />
+                                    {fieldError(formErrors.date)}
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label htmlFor="startTime" className={t.label}>Arrive</label>
+                                        <input
+                                            type="time"
+                                            id="startTime"
+                                            value={startTime}
+                                            onChange={(e) => {
+                                                setStartTime(e.target.value);
+                                                if (e.target.value) setFormErrors(prev => ({ ...prev, startTime: '' }));
+                                            }}
+                                            className={inputClass(formErrors.startTime)}
+                                        />
+                                        {fieldError(formErrors.startTime)}
+                                    </div>
+                                    <div>
+                                        <label htmlFor="endTime" className={t.label}>Leave</label>
+                                        <input
+                                            type="time"
+                                            id="endTime"
+                                            value={endTime}
+                                            onChange={(e) => {
+                                                setEndTime(e.target.value);
+                                                if (e.target.value) setFormErrors(prev => ({ ...prev, endTime: '' }));
+                                            }}
+                                            className={inputClass(formErrors.endTime)}
+                                        />
+                                        {fieldError(formErrors.endTime)}
+                                    </div>
+                                </div>
+
+                                <p className={`text-sm ${t.muted}`} aria-live="polite">
+                                    {duration ? <>Duration: <span className={t.heading}>{duration}</span></> : 'Pick arrival and departure times.'}
+                                </p>
+
+                                <button
+                                    type="submit"
+                                    disabled={searching}
+                                    className="w-full rounded-md bg-sbu px-4 py-2.5 text-sm font-medium text-white hover:bg-sbu-dark disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {searching ? 'Searching…' : 'Show parking'}
+                                </button>
+                            </form>
+
+                            <div className="min-w-0">
+                                <div className={`h-[480px] lg:h-[600px] overflow-hidden rounded-md border ${t.border}`}>
+                                    <ReactMapGL
+                                        key={`map-${currentView}`}
+                                        mapboxAccessToken={MAPBOX_TOKEN}
+                                        initialViewState={mapCenter}
+                                        style={{ width: '100%', height: '100%' }}
+                                        mapStyle="mapbox://styles/mapbox/outdoors-v12"
+                                    >
+                                        <GeolocateControl position="top-right" />
+                                        <NavigationControl position="top-right" />
+
+                                        {sbuLocations.map(location => (
+                                            <Marker
+                                                key={`building-${location.name}`}
+                                                longitude={location.coordinates[0]}
+                                                latitude={location.coordinates[1]}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    title={location.name}
+                                                    aria-label={`Set destination to ${location.name}`}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleSbuLocationSelect(location);
+                                                    }}
+                                                    className="block size-2.5 rounded-full bg-gray-500 ring-2 ring-white hover:bg-gray-800"
+                                                />
+                                            </Marker>
+                                        ))}
+
+                                        {mapLots.map(lot => (
+                                            <Marker
+                                                key={`lot-${lot._id}`}
+                                                longitude={lot.location.longitude}
+                                                latitude={lot.location.latitude}
+                                            >
+                                                <span
+                                                    title={`${lot.name} · ${lot.availableSpaces} open`}
+                                                    className="flex h-5 min-w-5 items-center justify-center rounded-sm bg-sbu px-1 text-[10px] font-bold leading-none text-white ring-1 ring-white"
+                                                >
+                                                    {lotCode(lot.name)}
+                                                </span>
+                                            </Marker>
+                                        ))}
+
+                                        {selectedLocation && (
+                                            <Marker
+                                                longitude={selectedLocation.coordinates[1]}
+                                                latitude={selectedLocation.coordinates[0]}
+                                                color="#111827"
+                                            />
+                                        )}
+                                    </ReactMapGL>
+                                </div>
+                                <div className={`mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs ${t.muted}`}>
+                                    <span className="flex items-center gap-1.5">
+                                        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-sm bg-sbu px-0.5 text-[9px] font-bold text-white">19</span>
+                                        Parking lot
+                                    </span>
+                                    <span className="flex items-center gap-1.5">
+                                        <span className="inline-block size-2.5 rounded-full bg-gray-500" />
+                                        Building (click to set destination)
+                                    </span>
+                                    {selectedLocation && <span className={t.body}>Destination: {selectedLocation.name}</span>}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1570,140 +1478,75 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
 
             case 'results':
                 return (
-                    <div className="max-w-7xl mx-auto px-4 py-8">
-                        {/* Show banner if user has existing reservations */}
-                        {existingReservations.length > 0 && (
-                            <div className={`mb-8 p-6 rounded-lg ${darkMode ? 'bg-red-900/50 border border-red-800 text-red-200' : 'bg-red-50 border border-red-200 text-red-800'}`}>
-                                <div className="flex flex-col md:flex-row items-center justify-between">
-                                    <div className="flex items-center mb-4 md:mb-0">
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 mr-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                                        </svg>
-                                        <div>
-                                            <h3 className="text-lg font-bold">You Already Have an Active Reservation</h3>
-                                            <p className="mt-1">You must complete or cancel your existing reservation before creating a new one.</p>
-                                        </div>
-                                    </div>
+                    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+                        {existingReservationBanner}
+
+                        <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+                            <div>
+                                <button
+                                    type="button"
+                                    onClick={handleBackClick}
+                                    className={`text-sm hover:underline ${t.muted}`}
+                                >
+                                    ← Change search
+                                </button>
+                                <h1 className={`mt-1 text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>
+                                    Parking near {selectedLocation ? selectedLocation.name : 'your destination'}
+                                </h1>
+                                <p className={`mt-1 ${t.body}`}>
+                                    {nearbyParking.length} lots · {formatDateTime(date, startTime)} – {endTime && formatDateTime(date, endTime).split(', ').pop()}
+                                </p>
+                            </div>
+                            <div
+                                role="group"
+                                aria-label="Travel mode"
+                                className={`inline-flex rounded-md border p-0.5 ${t.border} ${t.surface}`}
+                            >
+                                {[
+                                    { mode: 'driving', label: 'Car', icon: FaCar },
+                                    { mode: 'walking', label: 'Walk', icon: FaWalking },
+                                    { mode: 'driving-traffic', label: 'Bus', icon: FaBus },
+                                ].map(option => (
                                     <button
-                                        onClick={() => navigate('/dashboard')}
-                                        className={`px-4 py-2 rounded-md ${darkMode ? 'bg-blue-600 hover:bg-blue-700' : 'bg-blue-500 hover:bg-blue-600'} text-white font-medium transition-colors`}
+                                        key={option.mode}
+                                        type="button"
+                                        aria-pressed={transportMode === option.mode}
+                                        onClick={() => setTransportMode(option.mode)}
+                                        className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium transition-colors ${transportMode === option.mode
+                                            ? (darkMode ? 'bg-gray-100 text-gray-900' : 'bg-gray-900 text-white')
+                                            : `${t.body} ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`
+                                            }`}
                                     >
-                                        View My Reservations
+                                        <option.icon className="size-3.5" aria-hidden="true" />
+                                        {option.label}
                                     </button>
-                                </div>
+                                ))}
                             </div>
-                        )}
+                        </header>
 
-                        <div className="flex items-center justify-between mb-6">
-                            {/* Hero Section with context */}
-                            <div className="relative mb-10">
-                                {/* Decorative elements */}
-                                <div className="absolute -top-10 -right-10 w-40 h-40 bg-red-600 opacity-5 rounded-full blur-2xl"></div>
-                                <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-blue-500 opacity-5 rounded-full blur-2xl"></div>
+                        {renderError()}
+                        {renderLoadingIndicator()}
 
-                                <div className="text-center relative z-10">
-                                    <div className="inline-block mb-4">
-                                        <span className={`inline-flex items-center justify-center p-3 ${darkMode ? 'bg-red-900/30 text-red-400' : 'bg-red-50 text-red-600'} rounded-xl`}>
-                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8">
-                                                <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                                                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
-                                            </svg>
-                                        </span>
-                                    </div>
-                                    <h1 className={`text-4xl md:text-5xl font-bold mb-4 tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                        Available Parking
-                                    </h1>
-                                    <p className={`text-xl md:text-2xl max-w-3xl mx-auto ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                                        {nearbyParking.length} spots near {selectedLocation ? selectedLocation.name : 'your location'}
-                                    </p>
-                                </div>
+                        <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-6 items-start">
+                            <div className={`min-w-0 rounded-md border p-4 ${t.border} ${t.surface}`}>
+                                <ResultsView
+                                    darkMode={darkMode}
+                                    nearbyParking={nearbyParking}
+                                    selectedParkingSpot={selectedLot ? selectedLot.id : null}
+                                    setSelectedParkingSpot={handleMarkerClick}
+                                    onViewDetails={handleViewDetails}
+                                    transportMode={transportMode}
+                                />
                             </div>
 
-                            {renderError()}
-                            {renderLoadingIndicator()}
-                        </div>
-
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                            {/* Left sidebar with results list */}
-                            <div className="lg:col-span-1">
-                                <div className={`rounded-2xl overflow-hidden shadow-lg ${darkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-100'}`}>
-                                    <div className="relative">
-                                        {/* Decorative accent */}
-                                        <div className="absolute top-0 left-0 h-1 w-24 bg-gradient-to-r from-red-600 to-red-400"></div>
-
-                                        {/* Transport mode selector */}
-                                        <div className="flex justify-center pt-4 px-4 mb-4">
-                                            <div className={`flex border rounded-lg overflow-hidden ${darkMode ? 'border-gray-600' : 'border-gray-300'}`}>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setTransportMode('driving')}
-                                                    className={`flex items-center px-4 py-2 text-sm font-medium ${transportMode === 'driving'
-                                                        ? `${darkMode ? 'bg-red-600 text-white' : 'bg-red-600 text-white'}`
-                                                        : `${darkMode ? 'bg-gray-700 text-gray-300 hover:bg-gray-600' : 'bg-white text-gray-700 hover:bg-gray-100'}`
-                                                        }`}
-                                                >
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 mr-2">
-                                                        <path d="M12 1.5a.75.75 0 01.75.75V7.5h-1.5V2.25A.75.75 0 0112 1.5zM11.25 7.5v5.69l-1.72-1.72a.75.75 0 00-1.06 1.06l3 3a.75.75 0 001.06 0l3-3a.75.75 0 10-1.06-1.06l-1.72 1.72V7.5h3.75a3 3 0 013 3v9a3 3 0 01-3 3h-9a3 3 0 01-3-3v-9a3 3 0 013-3h3.75z" />
-                                                    </svg>
-                                                    Car
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setTransportMode('walking')}
-                                                    className={`flex items-center px-4 py-2 text-sm font-medium ${transportMode === 'walking'
-                                                        ? `${darkMode ? 'bg-red-600 text-white' : 'bg-red-600 text-white'}`
-                                                        : `${darkMode ? 'bg-gray-700 text-gray-300 hover:bg-gray-600' : 'bg-white text-gray-700 hover:bg-gray-100'}`
-                                                        }`}
-                                                >
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 mr-2">
-                                                        <path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z" />
-                                                    </svg>
-                                                    Walk
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setTransportMode('driving-traffic')}
-                                                    className={`flex items-center px-4 py-2 text-sm font-medium ${transportMode === 'driving-traffic'
-                                                        ? `${darkMode ? 'bg-red-600 text-white' : 'bg-red-600 text-white'}`
-                                                        : `${darkMode ? 'bg-gray-700 text-gray-300 hover:bg-gray-600' : 'bg-white text-gray-700 hover:bg-gray-100'}`
-                                                        }`}
-                                                >
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 mr-2">
-                                                        <path fillRule="evenodd" d="M8.25 6.75a3.75 3.75 0 117.5 0 3.75 3.75 0 01-7.5 0zM15.75 9.75a3 3 0 116 0 3 3 0 01-6 0zM2.25 9.75a3 3 0 116 0 3 3 0 01-6 0zM6.31 15.117A6.745 6.745 0 0112 12a6.745 6.745 0 016.709 7.498.75.75 0 01-.372.568A12.696 12.696 0 0112 21.75c-2.305 0-4.47-.612-6.337-1.684a.75.75 0 01-.372-.568 6.787 6.787 0 011.019-4.38z" clipRule="evenodd" />
-                                                        <path d="M5.082 14.254a8.287 8.287 0 00-1.308 5.135 9.687 9.687 0 01-1.764-.44l-.115-.04a.563.563 0 01-.373-.487l-.01-.121a3.75 3.75 0 013.57-4.047zM20.226 19.389a8.287 8.287 0 00-1.308-5.135 3.75 3.75 0 013.57 4.047l-.01.121a.563.563 0 01-.373.486l-.115.04c-.567.2-1.156.349-1.764.441z" />
-                                                    </svg>
-                                                    Bus
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <ResultsView
-                                            darkMode={darkMode}
-                                            locationName={selectedLocation ? selectedLocation.name : 'Selected Location'}
-                                            formattedStartDateTime={formatDateTime(date, startTime)}
-                                            formattedEndDateTime={formatDateTime(date, endTime)}
-                                            nearbyParking={nearbyParking}
-                                            selectedParkingSpot={selectedLot ? selectedLot.id : null}
-                                            setSelectedParkingSpot={handleMarkerClick}
-                                            onViewDetails={handleViewDetails}
-                                            onBackClick={handleBackClick}
-                                            transportMode={transportMode}
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Map view */}
-                            <div className="lg:col-span-2 h-[700px] rounded-2xl overflow-hidden shadow-lg relative">
-                                {/* Remove the redundant overlay info box that was here */}
-
+                            <div className={`min-w-0 h-[480px] lg:h-[680px] overflow-hidden rounded-md border lg:sticky lg:top-20 ${t.border}`}>
                                 <ReactMapGL
-                                    key={`map-${currentView}-${transportMode}-${Date.now()}`}
+                                    key={`map-${currentView}`}
                                     mapboxAccessToken={MAPBOX_TOKEN}
                                     initialViewState={{
                                         longitude: selectedLot ? selectedLot.coordinates[1] : (selectedLocation?.coordinates[1] || mapCenter.longitude),
                                         latitude: selectedLot ? selectedLot.coordinates[0] : (selectedLocation?.coordinates[0] || mapCenter.latitude),
-                                        zoom: 14
+                                        zoom: 15
                                     }}
                                     style={{ width: '100%', height: '100%' }}
                                     mapStyle="mapbox://styles/mapbox/outdoors-v12"
@@ -1711,7 +1554,7 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                                     <GeolocateControl position="top-right" />
                                     <NavigationControl position="top-right" />
 
-                                    {/* Create path from selected lot to destination */}
+                                    {/* Route from the selected lot to the destination */}
                                     {selectedLot && selectedLocation && (
                                         <Source
                                             key={`main-route-${transportMode}`}
@@ -1733,30 +1576,43 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                                                 id="main-route-line"
                                                 type="line"
                                                 paint={{
-                                                    'line-color': transportMode === 'walking'
-                                                        ? '#10b981' // green for walking
-                                                        : transportMode === 'driving-traffic'
-                                                            ? '#ef4444' // red for bus
-                                                            : '#3b82f6', // blue for car (driving)
+                                                    'line-color': '#990000',
                                                     'line-width': 4,
-                                                    'line-opacity': 0.8,
+                                                    'line-opacity': 0.85,
                                                     'line-dasharray': transportMode === 'walking' ? [0.5, 1.5] : [1, 0]
                                                 }}
                                             />
                                         </Source>
                                     )}
 
-                                    {nearbyParking.map(lot => (
-                                        <Marker
-                                            key={lot.id}
-                                            longitude={parseFloat(lot.coordinates[1])}
-                                            latitude={parseFloat(lot.coordinates[0])}
-                                            color={selectedLot?.id === lot.id ? "#dc2626" : "#3b82f6"}
-                                            onClick={() => handleMarkerClick(lot)}
-                                        />
-                                    ))}
+                                    {nearbyParking.map(lot => {
+                                        const isSelected = selectedLot?.id === lot.id;
+                                        return (
+                                            <Marker
+                                                key={lot.id}
+                                                longitude={parseFloat(lot.coordinates[1])}
+                                                latitude={parseFloat(lot.coordinates[0])}
+                                                style={{ zIndex: isSelected ? 2 : 1 }}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    title={`${lot.name} · ${lot.availableSpaces} open`}
+                                                    aria-label={`Select ${lot.name}`}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleMarkerClick(lot);
+                                                    }}
+                                                    className={`flex items-center justify-center rounded-sm font-bold leading-none text-white ring-1 ring-white ${isSelected
+                                                        ? 'h-7 min-w-7 px-1.5 text-xs bg-gray-900'
+                                                        : 'h-5 min-w-5 px-1 text-[10px] bg-sbu hover:bg-sbu-dark'
+                                                        }`}
+                                                >
+                                                    {lotCode(lot.name)}
+                                                </button>
+                                            </Marker>
+                                        );
+                                    })}
 
-                                    {/* Add popup for selected parking lot */}
                                     {selectedLot && (
                                         <Popup
                                             longitude={parseFloat(selectedLot.coordinates[1])}
@@ -1764,26 +1620,13 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                                             anchor="bottom"
                                             closeButton={false}
                                             closeOnClick={false}
-                                            offset={25}
+                                            offset={18}
                                         >
-                                            <div className={`p-4 ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'} rounded-lg shadow-md border ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-                                                <p className="font-bold text-base mb-3 flex items-center">
-                                                    <div className="bg-red-100 dark:bg-red-900/30 p-1.5 rounded-full mr-2.5">
-                                                        <FaParking className="text-red-600 dark:text-red-400" />
-                                                    </div>
-                                                    {selectedLot.name}
+                                            <div className="px-1 py-0.5 text-gray-900">
+                                                <p className="text-sm font-semibold">{selectedLot.name}</p>
+                                                <p className="text-xs text-gray-600">
+                                                    {selectedLot.availableSpaces} open · {selectedLot.price}
                                                 </p>
-                                                <div className="flex justify-between items-center gap-3">
-                                                    <div className="flex items-center">
-                                                        <span className={`${darkMode ? 'bg-gray-700 text-gray-200' : 'bg-gray-100 text-gray-700'} text-xs font-medium px-2.5 py-1.5 rounded-full`}>
-                                                            {selectedLot.availableSpaces} spaces
-                                                        </span>
-                                                    </div>
-                                                    <div className={`${darkMode ? 'bg-blue-900 text-blue-100 border-blue-800' : 'bg-blue-50 text-blue-700 border-blue-200'} px-3 py-1.5 rounded-md text-xs font-bold border flex items-center`}>
-                                                        <FaDollarSign className="mr-1" />
-                                                        {selectedLot.price.replace("$", "")}
-                                                    </div>
-                                                </div>
                                             </div>
                                         </Popup>
                                     )}
@@ -1792,7 +1635,7 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                                         <Marker
                                             longitude={selectedLocation.coordinates[1]}
                                             latitude={selectedLocation.coordinates[0]}
-                                            color="#16a34a"
+                                            color="#111827"
                                         />
                                     )}
                                 </ReactMapGL>
@@ -1803,9 +1646,13 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
 
             case 'details':
                 return (
-                    <div className="w-full max-w-6xl mx-auto px-4 py-8">
-                        {renderError()}
-                        {renderLoadingIndicator()}
+                    <div className="w-full">
+                        {(error || isLoading) && (
+                            <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8">
+                                {renderError()}
+                                {renderLoadingIndicator()}
+                            </div>
+                        )}
 
                         {selectedLot && (
                             <LotDetailsView
@@ -1825,9 +1672,13 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
 
             case 'car-info':
                 return (
-                    <div className="w-full max-w-6xl mx-auto px-4">
-                        {renderError()}
-                        {renderLoadingIndicator()}
+                    <div className="w-full">
+                        {(error || isLoading) && (
+                            <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8">
+                                {renderError()}
+                                {renderLoadingIndicator()}
+                            </div>
+                        )}
 
                         <CarInfoForm
                             darkMode={darkMode}
@@ -1924,9 +1775,13 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                 }
 
                 return (
-                    <div className="w-full max-w-6xl mx-auto px-4">
-                        {renderError()}
-                        {renderLoadingIndicator()}
+                    <div className="w-full">
+                        {(error || isLoading) && (
+                            <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8">
+                                {renderError()}
+                                {renderLoadingIndicator()}
+                            </div>
+                        )}
 
                         <PaymentPage
                             darkMode={darkMode}
@@ -1951,160 +1806,90 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                     </div>
                 );
 
-            case 'confirmation':
-                // Calculate the final price with time cutoffs for display
-                let confirmationPrice;
-
-                // Convert string times to Date objects
-                const confirmStartDateTime = new Date(`${date}T${startTime}:00`);
-                const confirmEndDateTime = new Date(`${date}T${endTime}:00`);
-
-                if (selectedLot?.rateType === 'Hourly') {
-                    // Check if the reservation extends past 7PM (19:00)
-                    const sevenPM = new Date(`${date}T19:00:00`);
-
-                    // Calculate billable duration respecting the 7PM cutoff
-                    let billableDurationHours;
-
-                    if (confirmStartDateTime >= sevenPM) {
-                        // If starting after 7PM, no charge for metered parking
-                        billableDurationHours = 0;
-                    } else if (confirmEndDateTime > sevenPM) {
-                        // If ending after 7PM, only charge until 7PM
-                        billableDurationHours = (sevenPM - confirmStartDateTime) / (1000 * 60 * 60);
-                    } else {
-                        // If entirely before 7PM, charge the full duration
-                        billableDurationHours = (confirmEndDateTime - confirmStartDateTime) / (1000 * 60 * 60);
-                    }
-
-                    // Calculate price based on rate type and EV status
-                    confirmationPrice = selectedLot.isEV
-                        ? (billableDurationHours * selectedLot.evChargingRate).toFixed(2)
-                        : (billableDurationHours * selectedLot.hourlyRate).toFixed(2);
-                } else if (selectedLot?.rateType === 'Permit-based') {
-                    // For permit-based lots, check if it's after 4PM (16:00)
-                    const fourPM = new Date(`${date}T16:00:00`);
-
-                    if (confirmStartDateTime >= fourPM) {
-                        // If starting after 4PM, permit-based lots are free
-                        confirmationPrice = '0.00';
-                    } else {
-                        // Otherwise, use the semester rate
-                        confirmationPrice = selectedLot.semesterRate.toFixed(2);
-                    }
-                } else {
-                    // For other rate types, use the semester rate
-                    confirmationPrice = selectedLot.semesterRate.toFixed(2);
-                }
+            case 'confirmation': {
+                // Price and ID come from the server's saved reservation
+                const savedReservation = reservationResponse?.reservation;
+                const totalPrice = Number(savedReservation?.totalPrice ?? 0);
+                const paymentLabel = paymentInfo?.paymentMethod === 'card' ? 'Card'
+                    : paymentInfo?.paymentMethod === 'solar' ? 'SOLAR account'
+                        : hasValidPermit ? 'Existing permit' : 'No charge';
+                const resetFlow = () => {
+                    handlePaymentBackClick();
+                    setReservationResponse(null);
+                    setIsSwitchingPermit(false);
+                    setPermitToReplace(null);
+                    setCheckingForPermits(false);
+                };
 
                 return (
-                    <div className="w-full max-w-6xl mx-auto px-4 py-8 animate-fadeIn">
-                        <div className={`p-8 rounded-lg shadow-md ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
-                            <div className="text-center mb-6">
-                                <div className="size-20 mx-auto bg-green-500 rounded-full flex items-center justify-center mb-4">
-                                    <svg xmlns="http://www.w3.org/2000/svg" className="size-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                    </svg>
-                                </div>
-                                <h1 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                    Reservation Confirmed!
-                                </h1>
-                                <p className={`mt-2 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                                    Your parking spot has been successfully reserved.
+                    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
+                        <header className="mb-6 space-y-3">
+                            <BookingSteps current={3} darkMode={darkMode} />
+                            <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>You're booked</h1>
+                            <p className={t.body}>
+                                Your space at {selectedLot?.name} is reserved. We've emailed a confirmation to your account address.
+                            </p>
+                        </header>
+
+                        {reservationResponse?.permitSwitched && (
+                            <div className={`mb-4 rounded-md border border-l-4 border-l-sbu px-4 py-3 ${t.border} ${t.surface}`}>
+                                <p className={`font-medium ${t.heading}`}>Permit updated</p>
+                                <p className={`text-sm ${t.body}`}>
+                                    Your {reservationResponse.permitSwitched.oldPermitType} permit was replaced with a {reservationResponse.permitSwitched.newPermitType} permit.
+                                    {reservationResponse.permitSwitched.refundProcessed &&
+                                        ` A refund of $${reservationResponse.permitSwitched.refundAmount.toFixed(2)} is on its way.`}
                                 </p>
                             </div>
+                        )}
 
-                            {/* Show permit switching success message if applicable */}
-                            {reservationResponse?.permitSwitched && (
-                                <div className={`mb-6 p-4 rounded-lg ${darkMode ? 'bg-blue-900/30 text-blue-300' : 'bg-blue-50 text-blue-800'}`}>
-                                    <h3 className="font-bold mb-2">Permit Updated Successfully</h3>
-                                    <p>
-                                        Your {reservationResponse.permitSwitched.oldPermitType} permit has been replaced with a new {reservationResponse.permitSwitched.newPermitType} permit.
-                                    </p>
-                                    {reservationResponse.permitSwitched.refundProcessed && (
-                                        <p className="mt-2">
-                                            A refund of ${reservationResponse.permitSwitched.refundAmount.toFixed(2)} has been processed for your previous permit.
-                                        </p>
-                                    )}
-                                </div>
-                            )}
-
-                            <div className={`p-4 rounded-lg mb-6 ${darkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                                <div className="mb-4">
-                                    <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                        Reservation ID
-                                    </p>
-                                    <p className={`font-bold text-lg ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                        {reservationId}
-                                    </p>
-                                </div>
-
-                                <div className="border-t border-gray-600 pt-4 mb-4">
-                                    <p className={`text-sm mb-1 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                        Parking Lot
-                                    </p>
-                                    <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                        {selectedLot?.name}
-                                    </p>
-                                    <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                        {selectedLot?.address}
-                                    </p>
-                                </div>
-
-                                <div className="border-t border-gray-600 pt-4 mb-4">
-                                    <p className={`text-sm mb-1 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                        Time
-                                    </p>
-                                    <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                        {formatDateTime(date, startTime)} - {formatDateTime(date, endTime)}
-                                    </p>
-                                </div>
-
-                                <div className="border-t border-gray-600 pt-4 mb-4">
-                                    <p className={`text-sm mb-1 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                        Vehicle
-                                    </p>
-                                    <p className={`font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                        {vehicleInfo?.make} {vehicleInfo?.model} ({vehicleInfo?.color})
-                                    </p>
-                                    <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                        {vehicleInfo?.plateNumber} • {vehicleInfo?.state}
-                                    </p>
-                                </div>
-
-                                <div className="border-t border-gray-600 pt-4">
-                                    <p className={`text-sm mb-1 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                        Payment
-                                    </p>
-                                    <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                        {paymentInfo?.paymentMethod === 'card' ? 'Credit Card' :
-                                            paymentInfo?.paymentMethod === 'solar' ? 'SOLAR Account' : 'Existing Permit'}
-                                    </p>
-                                    <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                                        ${confirmationPrice} • Transaction #{paymentInfo?.transactionId}
-                                    </p>
-                                </div>
+                        <div className={`rounded-md border ${t.border} ${t.surface}`}>
+                            <div className={`flex items-baseline justify-between border-b px-4 py-3 ${t.border}`}>
+                                <span className={`text-sm ${t.muted}`}>Reservation</span>
+                                <span className={`font-mono text-sm font-semibold ${t.heading}`}>{reservationId || '—'}</span>
                             </div>
-
-                            <div className="text-center">
-                                <button
-                                    onClick={() => {
-                                        // Reset the form and go back to the home
-                                        handlePaymentBackClick();
-                                        // Also reset permit switching state
-                                        setReservationResponse(null);
-                                        setIsSwitchingPermit(false);
-                                        setPermitToReplace(null);
-                                        setCheckingForPermits(false);
-                                    }}
-                                    className="py-3 px-6 bg-red-600 hover:bg-red-700 text-white font-medium rounded-md shadow-md transition-colors"
-                                >
-                                    Back to Home
-                                </button>
+                            <dl className="space-y-2 px-4 py-3 text-sm">
+                                {[
+                                    ['Lot', selectedLot?.name],
+                                    ['Address', selectedLot?.address?.split(',')[0]],
+                                    ['Arrive', formatDateTime(date, startTime)],
+                                    ['Leave', formatDateTime(date, endTime)],
+                                    ['Vehicle', [vehicleInfo?.year, vehicleInfo?.make, vehicleInfo?.model].filter(Boolean).join(' ')],
+                                    ['Plate', [vehicleInfo?.plateNumber, vehicleInfo?.stateProv || vehicleInfo?.state].filter(Boolean).join(' · ')],
+                                    ['Paid with', paymentLabel],
+                                ].map(([label, value]) => (
+                                    <div key={label} className="flex justify-between gap-4">
+                                        <dt className={t.muted}>{label}</dt>
+                                        <dd className={`text-right ${t.heading}`}>{value || '—'}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                            <div className={`flex items-baseline justify-between border-t px-4 py-3 ${t.border}`}>
+                                <span className={`text-sm ${t.muted}`}>Total</span>
+                                <span className={`text-2xl font-semibold tabular-nums ${t.heading}`}>
+                                    {totalPrice > 0 ? `$${totalPrice.toFixed(2)}` : 'Free'}
+                                </span>
                             </div>
+                        </div>
+
+                        <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={resetFlow}
+                                className={`rounded-md border px-4 py-2.5 text-sm font-medium ${darkMode ? 'border-gray-600 text-gray-200 hover:bg-gray-700' : 'border-gray-300 text-gray-800 hover:bg-gray-50'}`}
+                            >
+                                Book another space
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => navigate('/dashboard')}
+                                className="rounded-md bg-sbu px-4 py-2.5 text-sm font-medium text-white hover:bg-sbu-dark"
+                            >
+                                View my reservations
+                            </button>
                         </div>
                     </div>
                 );
+            }
 
             default:
                 return null;
@@ -2112,7 +1897,7 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
     };
 
     return (
-        <div className={`min-h-screen py-8 ${darkMode ? 'bg-gray-900 text-white' : 'bg-white text-gray-900'}`}>
+        <div className={`min-h-screen ${darkMode ? 'bg-gray-900 text-white' : 'bg-white text-gray-900'}`}>
             {renderContent()}
         </div>
     );

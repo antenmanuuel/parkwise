@@ -26,7 +26,7 @@ heroku login
 
 ```bash
 # Navigate to your project root directory
-cd "C:\Users\amanuuel\Desktop\CSE 416\p4sbu-sbu11"
+cd "C:\Users\amanuuel\Desktop\CSE 416\parkwise"
 
 # Create a new Heroku app
 heroku create p4sbu-parking-app
