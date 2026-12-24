@@ -36,7 +36,7 @@ const DEFAULT_CLIENT_URL = process.env.CLIENT_BASE_URL || 'http://localhost:5173
  */
 // Only configure email if it's turned on and credentials are provided
 if (!EMAIL_ENABLED) {
-    console.log('Email is turned off. Password reset links are printed here instead.');
+    console.log('Email is turned off.');
 } else if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
     console.log('Initializing email service with:', process.env.EMAIL_USER);
 
@@ -100,9 +100,10 @@ const emailService = {
     sendPasswordResetEmail: async (to, token, baseUrl) => {
         // Skip actual sending if email is not configured
         if (!emailConfigured) {
-            console.log('Email service disabled. Would have sent reset email to:', to);
-            console.log('Reset token:', token);
-            console.log('Reset URL would be:', `${baseUrl}/reset-password/${token}`);
+            // Anyone with this link can set a new password, so only print it when running locally
+            if (process.env.NODE_ENV !== 'production') {
+                console.log('Email is off. Password reset link:', `${baseUrl}/reset-password/${token}`);
+            }
             return { success: true, messageId: 'email-service-disabled' };
         }
 
@@ -110,8 +111,6 @@ const emailService = {
             // Log for debugging email issues
             console.log('Reset email parameters:');
             console.log('- Client base URL:', baseUrl);
-            console.log('- Token:', token);
-            console.log('- Recipient:', to);
 
             // Sanitize the base URL to prevent URL construction issues
             const cleanBaseUrl = baseUrl ?
@@ -121,7 +120,6 @@ const emailService = {
             // Construct the complete reset URL for the user to click
             const resetUrl = `${cleanBaseUrl}/reset-password/${token}`;
 
-            console.log('Generated reset URL:', resetUrl);
 
             // Configure email content with HTML template
             const mailOptions = {
@@ -177,8 +175,7 @@ const emailService = {
     sendReservationConfirmation: async (to, userName, reservation, baseUrl, isReminder = false) => {
         // Skip actual sending if email is not configured
         if (!emailConfigured) {
-            console.log(`Email service disabled. Would have sent ${isReminder ? 'reminder' : 'confirmation'} to:`, to);
-            console.log('Reservation details:', JSON.stringify(reservation, null, 2));
+            console.log(`Email service disabled. Would have sent ${isReminder ? 'reminder' : 'confirmation'}.`);
             return { success: true, messageId: 'email-service-disabled' };
         }
 
@@ -338,9 +335,7 @@ const emailService = {
     sendCitationNotification: async (to, citation, isPaid, baseUrl) => {
         // Skip actual sending if email is not configured
         if (!emailConfigured) {
-            console.log('Email service disabled. Would have sent citation notification to:', to);
-            console.log('Citation details:', JSON.stringify(citation, null, 2));
-            console.log('Is paid:', isPaid);
+            console.log('Email service disabled. Would have sent citation notification.');
             return { success: true, messageId: 'email-service-disabled' };
         }
 
@@ -428,7 +423,6 @@ const emailService = {
         // Skip actual sending if email is not configured
         if (!emailConfigured) {
             console.log('Email service disabled. Would have sent contact form notification.');
-            console.log('Contact form data:', JSON.stringify(contactData, null, 2));
             return { success: true, messageId: 'email-service-disabled' };
         }
 
@@ -527,7 +521,6 @@ const emailService = {
         // If email is not configured, just log the action and return success
         if (!emailConfigured) {
             console.log('Email service disabled. Would have sent contact status update notification.');
-            console.log('Contact status data:', JSON.stringify(contactData, null, 2));
             return { success: true, messageId: 'email-service-disabled' };
         }
 
@@ -618,7 +611,6 @@ const emailService = {
         // If email is not configured, just log the action and return success
         if (!emailConfigured) {
             console.log('Email service disabled. Would have sent contact follow-up notification.');
-            console.log('Follow-up data:', JSON.stringify(data, null, 2));
             return { success: true, messageId: 'email-service-disabled' };
         }
 
@@ -681,7 +673,7 @@ const emailService = {
     sendAccountRegistrationEmail: async (to, userName, userType, baseUrl) => {
         // If email is not configured, just log the action and return success
         if (!emailConfigured) {
-            console.log('Email service disabled. Would have sent account registration confirmation to:', to);
+            console.log('Email service disabled. Would have sent account registration confirmation.');
             console.log('User type:', userType);
             return { success: true, messageId: 'email-service-disabled' };
         }
@@ -760,7 +752,7 @@ const emailService = {
     sendAccountApprovalEmail: async (to, userName, userType, baseUrl) => {
         // If email is not configured, just log the action and return success
         if (!emailConfigured) {
-            console.log('Email service disabled. Would have sent account approval notification to:', to);
+            console.log('Email service disabled. Would have sent account approval notification.');
             console.log('User type:', userType);
             return { success: true, messageId: 'email-service-disabled' };
         }

@@ -244,3 +244,33 @@ test("a booking can't use another user's car", async () => {
     const res = await book(await createUser(), lot, { vehicleInfo: { carId: String(carId) }, paymentInfo: card });
     expect(res.status).toBe(400);
 });
+
+test('extending a weekend into the week needs a permit for that lot, not just any permit', async () => {
+    const lot = await createLot({ rateType: 'Permit-based', semesterRate: 90, permitTypes: ['Resident Zone 3'], features: {} });
+    const lotFor = (type) => createLot({ rateType: 'Permit-based', semesterRate: 90, permitTypes: [type], features: {} });
+    const extendWithPermit = async (type) => {
+        const user = await createUser();
+        // Buying a space in a permit lot also creates that permit, which outlives the reservation
+        const bought = await book(user, await lotFor(type), { paymentInfo: card });
+        await post(user, `/${bought.body.data.reservation.reservationId}/cancel`, {});
+        expect(await Permit.countDocuments({ userId: user.id, status: 'active', permitType: type })).toBe(1);
+        const booked = await book(user, lot, { startTime: new Date(2030, 0, 12, 17), endTime: new Date(2030, 0, 12, 19) });
+        expect(booked.status).toBe(201);
+        return post(user, `/${booked.body.data.reservation.reservationId}/extend`, { additionalHours: 48 });
+    };
+
+    expect((await extendWithPermit('Commuter Core')).status).toBe(400);
+    expect((await extendWithPermit('Resident Zone 3')).status).toBe(200);
+});
+
+test('a malformed cancel reason still frees the space', async () => {
+    const lot = await createLot({ availableSpaces: 3 });
+    const user = await createUser();
+    const { reservationId } = (await book(user, lot, { paymentInfo: card })).body.data.reservation;
+
+    const res = await post(user, `/${reservationId}/cancel`, { reason: { bad: true } });
+
+    expect(res.status).toBe(200);
+    expect(await spacesLeft(lot)).toBe(3);
+    expect((await Reservation.findOne({ reservationId })).cancelReason).toBe('User cancelled');
+});

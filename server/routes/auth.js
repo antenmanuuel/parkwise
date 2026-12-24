@@ -110,7 +110,7 @@ router.post('/register', async (req, res) => {
                 userType,
                 baseUrl
             );
-            console.log('Registration confirmation email sent to:', email);
+            console.log('Registration confirmation email handled');
         } catch (emailError) {
             console.error('Error sending registration confirmation email:', emailError);
             // Continue even if email sending fails
@@ -240,7 +240,7 @@ router.post('/forgot-password', async (req, res) => {
     try {
         const { email } = req.body;
 
-        console.log('Received password reset request for email:', email);
+        console.log('Received password reset request');
 
         // Generate a random token
         const buffer = crypto.randomBytes(32);
@@ -251,7 +251,7 @@ router.post('/forgot-password', async (req, res) => {
 
         // Always return a success message even if user not found (security best practice)
         if (!user) {
-            console.log('User not found with email:', email);
+            console.log('No account matches the password reset request');
             return res.json({
                 message: 'If an account with that email exists, a password reset link has been sent.'
             });

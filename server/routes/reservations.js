@@ -230,15 +230,24 @@ router.post('/:id/cancel', verifyToken, async (req, res) => {
         }
 
         // Claim the cancellation first, so two requests at once can't both refund it and free the space
+        const reason = typeof req.body.reason === 'string' ? req.body.reason.trim().slice(0, 500) : '';
+        const cancellation = { status: 'cancelled', cancelledAt: new Date(), cancelReason: reason || 'User cancelled' };
         const claimed = await Reservation.findOneAndUpdate(
             { _id: reservation._id, status: { $in: ['active', 'pending'] } },
-            { $set: { status: 'cancelled' } }
+            { $set: cancellation }
         );
         if (!claimed) {
             return res.status(409).json({
                 success: false,
                 message: 'This reservation has already been cancelled or completed'
             });
+        }
+        reservation.set(cancellation);
+
+        // Free the space right away, so a problem further down can't leave it taken
+        if (reservation.lotId) {
+            await releaseSpace(reservation.lotId._id)
+                .catch(error => console.error('Error releasing the space:', error));
         }
 
         // Get lot information for determining if it's metered/permit-based
@@ -350,16 +359,8 @@ router.post('/:id/cancel', verifyToken, async (req, res) => {
             }
         }
 
-        // Update reservation status
-        reservation.status = 'cancelled';
-        reservation.cancelledAt = new Date();
-        reservation.cancelReason = req.body.reason || 'User cancelled';
+        // Save any refund details
         await reservation.save();
-
-        // Free up the parking space
-        if (reservation.lotId) {
-            await releaseSpace(reservation.lotId._id);
-        }
 
         // Notify user
         try {
@@ -499,13 +500,24 @@ router.post('/:id/extend', verifyToken, async (req, res) => {
             });
         }
 
-        // A free weekend spot in a permit lot can't be stretched into the week
-        if (reservation.lotId?.rateType === 'Permit-based' && reservation.totalPrice === 0 &&
-            !reservation.compatiblePermitId && !isWeekendOnly(reservation.startTime, newEndTime)) {
-            return res.status(400).json({
-                success: false,
-                message: 'You need a permit to park in this lot on weekdays'
-            });
+        // Weekdays in a paid permit lot need a permit that is valid now, by the same rules as a new booking
+        const extendedLot = reservation.lotId;
+        if (extendedLot?.rateType === 'Permit-based' && extendedLot.semesterRate > 0 &&
+            !isWeekendOnly(reservation.startTime, newEndTime)) {
+            const permits = (await Permit.find({
+                userId: req.user.userId,
+                status: 'active',
+                paymentStatus: { $in: ['paid', 'completed'] }
+            })).filter(permit => Permit.isValidPermit(permit));
+            const startHour = new Date(reservation.startTime).getHours();
+            const startsInFreeHours = !isWeekendOnly(reservation.startTime, currentEndTime) && (startHour < 7 || startHour >= 16);
+
+            if (!permits.some(permit => startsInFreeHours || extendedLot.permitTypes.includes(permit.permitType))) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'You need a permit for this lot to park here on weekdays'
+                });
+            }
         }
 
         // Calculate additional price
@@ -846,9 +858,6 @@ router.post('/', verifyToken, async (req, res) => {
         // If reservation is on a weekend, it's free
         if (isWeekend) {
             permitCompatible = true;
-            if (validUserPermits.length > 0) {
-                compatiblePermitId = validUserPermits[0]._id; // Use the first valid permit if available
-            }
             console.log(`Weekend reservation - parking is free for all lot types`);
         }
         // Otherwise, check the time-based rules for weekdays
