@@ -7,7 +7,14 @@ The React app and the Express API run in one Vercel project on the same domain. 
 1. Sign up at [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register) and create a free cluster in AWS `us-east-1`, close to Vercel's default region.
 2. Under **Database Access**, add a user with a generated password.
 3. Under **Network Access**, allow `0.0.0.0/0`. Vercel has no fixed IP address on the free plan, so the password is what protects the database.
-4. Copy the connection string and add a database name before the `?`: `...mongodb.net/parkwise?...`
+4. Copy the connection string. The data goes in a database named `parkwise`.
+
+Or let Vercel do all of this once the project exists. It creates the cluster and sets `MONGODB_URI`:
+
+```bash
+npx vercel link
+npx vercel integration add mongodbatlas --meta clusterTier=FREE --meta vercelRegion=iad1 -e production
+```
 
 The lots and the admin account are created on the first visit.
 

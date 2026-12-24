@@ -36,3 +36,4 @@ build/
 
 # Vercel project link
 .vercel
+.env.local

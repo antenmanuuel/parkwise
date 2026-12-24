@@ -173,6 +173,7 @@ const connectOnce = () => {
     if (!connection) {
         connection = (async () => {
             await mongoose.connect(process.env.MONGODB_URI, {
+                dbName: 'parkwise', // Vercel's Atlas connection string doesn't name one
                 maxPoolSize: 5,
                 serverSelectionTimeoutMS: 8000
             });
