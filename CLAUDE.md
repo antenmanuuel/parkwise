@@ -15,7 +15,7 @@ Server (`cd server`):
 - `npm test`: Jest with `--detectOpenHandles`. Coverage is always on (`jest.config.js`).
 - Run a single file with `npx jest tests/lots.test.js`, or a single test with `npx jest tests/lots.test.js -t "test name"`.
 - `npm run test:concurrency` (or `node server/tests/concurrencyTest.js -u 20 -c 5` from the root) runs a race test that has many users booking a limited lot through the API. Start the server first, with the same `.env`. It refuses to run against a non-local `MONGODB_URI`. It writes `concurrency-test-results-*.json` files.
-- `npm run test:gemini`, `npm run test:parking`, `npm run list:buildings`: manual scripts in `server/scripts/`.
+- `npm run test:claude`, `npm run test:parking`, `npm run list:buildings`: manual scripts in `server/scripts/`.
 
 Client (`cd client`):
 - `npm run dev` (Vite, port 5173), `npm run build` (outputs `client/dist`), `npm run lint` (ESLint 9 flat config).
@@ -35,7 +35,7 @@ E2E: start both the server and the client, then from the repo root run `npx cypr
 
 **Auth** is a JWT bearer token signed with `{ userId, email, userType, ... }`. `middleware/auth.js` exports `verifyToken` (sets `req.user`), `isAdmin`, and `verifyAdmin = [verifyToken, isAdmin]`. Roles (`models/users.js`) are `student | faculty | admin | visitor`, and accounts also have an approval/status state (`pending | active | inactive`) that admins manage. Faculty-only features include event parking requests.
 
-**Domain logic lives in the route handlers.** There's no controller or service layer, except `services/` for email (Nodemailer, turned off by `EMAIL_ENABLED` in `emailService.js` and `client/src/utils/features.js`), Gemini chatbot (`geminiService.js`, with a rule-based fallback when there's no `GEMINI_API_KEY`) and building lookup. Lot capacity is tracked with `Lot.availableSpaces`, which reservation create/cancel/expire paths change. Use `claimSpace` and `releaseSpace` from `utils/lotCapacity.js` in any new path that takes or frees a spot: they are atomic, so simultaneous bookings can't overbook a lot. Hourly prices come from `utils/pricing.js`, which `client/src/utils/pricing.js` mirrors. Keep the two in sync, because the server refuses a paid booking that arrives without a card.
+**Domain logic lives in the route handlers.** There's no controller or service layer, except `services/` for email (Nodemailer, turned off by `EMAIL_ENABLED` in `emailService.js` and `client/src/utils/features.js`), Claude chatbot (`claudeService.js`, with a rule-based fallback when there's no `ANTHROPIC_API_KEY`) and building lookup. Lot capacity is tracked with `Lot.availableSpaces`, which reservation create/cancel/expire paths change. Use `claimSpace` and `releaseSpace` from `utils/lotCapacity.js` in any new path that takes or frees a spot: they are atomic, so simultaneous bookings can't overbook a lot. Hourly prices come from `utils/pricing.js`, which `client/src/utils/pricing.js` mirrors. Keep the two in sync, because the server refuses a paid booking that arrives without a card.
 
 **Client:**
 - `src/utils/api.js` is the single API layer: one axios instance plus exported service objects (`AuthService`, `LotService`, `ReservationService`, `PermitService`, `AdminService`, etc.). A request interceptor attaches `Authorization: Bearer <token>` from localStorage. On a network error, a response interceptor cycles through fallback base URLs (8080/3000/5000). Add new endpoints there rather than calling axios from components.

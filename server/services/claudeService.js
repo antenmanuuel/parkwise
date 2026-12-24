@@ -1,16 +1,20 @@
-const { GoogleGenAI } = require('@google/genai');
+const Anthropic = require('@anthropic-ai/sdk');
 
-class GeminiService {
+const DEFAULT_MODEL = 'claude-sonnet-5-6';
+// Someone is waiting in the chat, so give up in time to show a built-in reply instead
+const REPLY_TIMEOUT_MS = 20 * 1000;
+
+class ClaudeService {
   constructor() {
-    this.apiKey = process.env.GEMINI_API_KEY;
+    this.apiKey = process.env.ANTHROPIC_API_KEY;
     if (!this.apiKey) {
-      console.warn('Gemini API key not found. AI responses will be disabled.');
-      this.genAI = null;
+      console.warn('ANTHROPIC_API_KEY not found. The chatbot will use its built-in replies.');
+      this.client = null;
       return;
     }
 
-    this.genAI = new GoogleGenAI({ apiKey: this.apiKey });
-    this.modelName = "gemini-3.8-flash";
+    this.client = new Anthropic({ apiKey: this.apiKey, timeout: REPLY_TIMEOUT_MS, maxRetries: 0 });
+    this.modelName = process.env.CLAUDE_MODEL || DEFAULT_MODEL;
 
     // System prompt for the parking assistant
     this.systemPrompt = `You are the SBU Parking Assistant, a helpful AI chatbot for Stony Brook University's parking management system. 
@@ -42,23 +46,53 @@ Context about SBU Parking:
 - Parking enforcement hours vary by lot (typically 7 AM - 10 PM weekdays)
 - Support contact: parking@stonybrook.edu or (631) 632-PARK
 
-Always maintain a helpful, professional tone while being conversational and approachable.`;
+Always maintain a helpful, professional tone while being conversational and approachable.
+
+The chat window shows plain text, so don't use Markdown such as **bold** or # headings. Use "•" for lists.`;
   }
 
   /**
-   * Generate AI response using Gemini 2.5 Flash
+   * Send a prompt to Claude
+   * @param {string} prompt - The user's message with any parking data
+   * @returns {Promise<string>} - Claude's reply
+   */
+  async ask(prompt) {
+    const response = await this.client.beta.messages.create({
+      model: this.modelName,
+      max_tokens: 4000,
+      output_config: { effort: 'low' },
+      // If a safety check declines the message, another Claude model answers instead
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: this.systemPrompt,
+      messages: [{ role: 'user', content: prompt }]
+    });
+
+    const text = response.content
+      .filter(block => block.type === 'text')
+      .map(block => block.text)
+      .join('')
+      .trim();
+    if (!text || response.stop_reason === 'refusal') {
+      throw new Error(`No usable reply (${response.stop_reason})`);
+    }
+    return text;
+  }
+
+  /**
+   * Generate a reply to a free-form message
    * @param {string} userMessage - The user's message
    * @param {Object} context - Additional context (user info, parking data, etc.)
    * @returns {Promise<string>} - AI generated response
    */
   async generateResponse(userMessage, context = {}) {
-    if (!this.genAI) {
-      throw new Error('Gemini AI not initialized. Please check API key.');
+    if (!this.client) {
+      throw new Error('Claude is not set up. Please check ANTHROPIC_API_KEY.');
     }
 
     try {
       // Build context-aware prompt
-      let prompt = this.systemPrompt + '\n\n';
+      let prompt = '';
 
       // Add user context
       if (context.user) {
@@ -255,13 +289,10 @@ Always maintain a helpful, professional tone while being conversational and appr
       prompt += `Please provide a helpful response as the SBU Parking Assistant. Use the comprehensive user data above to personalize your response and provide relevant suggestions:`;
 
       // Generate response
-      const response = await this.genAI.models.generateContent({ model: this.modelName, contents: prompt });
-      const text = response.text ?? '';
-
-      return text.trim();
+      return await this.ask(prompt);
 
     } catch (error) {
-      console.error('Gemini AI error:', error);
+      console.error('Claude error:', error.status || '', error.message);
       throw new Error('Failed to generate AI response');
     }
   }
@@ -273,11 +304,11 @@ Always maintain a helpful, professional tone while being conversational and appr
    * @returns {Promise<string>} - AI generated response
    */
   async generateIntentResponse(intent, context = {}) {
-    if (!this.genAI) {
-      throw new Error('Gemini AI not initialized. Please check API key.');
+    if (!this.client) {
+      throw new Error('Claude is not set up. Please check ANTHROPIC_API_KEY.');
     }
 
-    let intentPrompt = this.systemPrompt + '\n\n';
+    let intentPrompt = '';
 
     // Add context
     if (context.user) {
@@ -520,21 +551,20 @@ Always maintain a helpful, professional tone while being conversational and appr
     }
 
     try {
-      const response = await this.genAI.models.generateContent({ model: this.modelName, contents: intentPrompt });
-      return (response.text ?? '').trim();
+      return await this.ask(intentPrompt);
     } catch (error) {
-      console.error('Gemini intent response error:', error);
+      console.error('Claude error:', error.status || '', error.message);
       throw new Error('Failed to generate AI response for intent');
     }
   }
 
   /**
-   * Check if Gemini AI is available
+   * Check if Claude is available
    * @returns {boolean}
    */
   isAvailable() {
-    return this.genAI !== null;
+    return this.client !== null;
   }
 }
 
-module.exports = new GeminiService();
+module.exports = new ClaudeService();

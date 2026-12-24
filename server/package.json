@@ -10,13 +10,13 @@
         "test": "jest --detectOpenHandles",
         "test:watch": "jest --watch",
         "test:concurrency": "node tests/concurrencyTest.js",
-        "test:gemini": "node scripts/test-gemini.js",
+        "test:claude": "node scripts/test-claude.js",
         "test:parking": "node scripts/test-comprehensive-parking.js",
         "list:buildings": "node scripts/list-buildings.js",
         "sync:lots": "node scripts/sync-sbu-lots.js"
     },
     "dependencies": {
-        "@google/genai": "^2.27.0",
+        "@anthropic-ai/sdk": "^1.25.0",
         "@supabase/supabase-js": "^2.50.2",
         "axios": "^1.6.0",
         "bcrypt": "^5.1.1",

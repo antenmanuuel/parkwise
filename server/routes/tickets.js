@@ -339,12 +339,7 @@ router.post('/admin/tickets', verifyToken, isAdmin, async (req, res) => {
 
         // Try to create notification
         try {
-            await NotificationHelper.createFineNotification(
-                userId,
-                savedTicket._id,
-                name,
-                parseFloat(amount)
-            );
+            await NotificationHelper.createFineNotification(userId, savedTicket);
             console.log('Notification created for new ticket');
         } catch (notificationError) {
             console.error('Error creating ticket notification:', notificationError);

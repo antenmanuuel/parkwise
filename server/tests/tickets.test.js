@@ -390,7 +390,8 @@ describe('Tickets Routes', () => {
             expect(response.body).toEqual(mockSavedTicket);
             expect(mockUser.findById).toHaveBeenCalledWith('user1');
             expect(mockTicketInstance.save).toHaveBeenCalled();
-            expect(mockNotificationHelper.createFineNotification).toHaveBeenCalled();
+            expect(mockNotificationHelper.createFineNotification)
+                .toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ amount: expect.any(Number), name: expect.any(String) }));
         });
 
         test('should return 400 if required fields are missing', async () => {

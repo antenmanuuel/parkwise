@@ -2,13 +2,13 @@
 
 ## Overview
 
-The SBU Parking Assistant is an **AI-powered chatbot** integrated into the ParkWise parking management system. Powered by **Google's Gemini 3.8 Flash** model, it provides users with intelligent, context-aware assistance for parking-related questions and tasks through a natural conversational interface.
+The SBU Parking Assistant is an **AI-powered chatbot** integrated into the ParkWise parking management system. Powered by **Anthropic's Claude Sonnet 5.6** model, it provides users with intelligent, context-aware assistance for parking-related questions and tasks through a natural conversational interface.
 
 ## Features
 
 ### 🎯 **Core Capabilities**
 
-- **AI-Powered Responses**: Uses Google Gemini 3.8 Flash for intelligent, natural conversations
+- **AI-Powered Responses**: Uses Claude Sonnet 5.6 for intelligent, natural conversations
 - **Real-time Parking Information**: Get live availability data for all campus lots
 - **Personalized Responses**: Tailored answers based on user profile and history
 - **Quick Actions**: One-click access to common tasks
@@ -33,22 +33,22 @@ The SBU Parking Assistant is an **AI-powered chatbot** integrated into the ParkW
 
 ## AI Integration
 
-### Google Gemini 3.8 Flash
+### Claude Sonnet 5.6
 
-The chatbot leverages **Google's Gemini 3.8 Flash** model for intelligent responses:
+The chatbot leverages **Anthropic's Claude Sonnet 5.6** model for intelligent responses:
 
 - **Natural Language Understanding**: Processes user queries in natural language
 - **Context-Aware Responses**: Uses real-time parking data and user information
 - **Personalized Communication**: Adapts tone and content based on user profile
 - **Fallback System**: Gracefully falls back to rule-based responses if AI is unavailable
 
-### AI Service (`server/services/geminiService.js`)
+### AI Service (`server/services/claudeService.js`)
 
 ```javascript
-const geminiService = require('../services/geminiService');
+const claudeService = require('../services/claudeService');
 
 // Generate intelligent response with context
-const response = await geminiService.generateIntentResponse('findParking', {
+const response = await claudeService.generateIntentResponse('findParking', {
   user: userInfo,
   parkingData: realTimeData
 });
@@ -196,10 +196,10 @@ npm install @google/generative-ai
 - JWT authentication middleware (already included)
 - Google Generative AI SDK (newly added)
 
-### 4. Configure Gemini AI
+### 4. Configure Claude
 
-1. **Get Gemini API Key:**
-   - Visit [Google AI Studio](https://makersuite.google.com/app/apikey)
+1. **Get Claude API Key:**
+   - Visit the [Claude Console](https://platform.claude.com/settings/keys)
    - Sign in with your Google account
    - Create a new API key
    - Copy the API key
@@ -207,11 +207,11 @@ npm install @google/generative-ai
 2. **Add to Environment Variables:**
    ```bash
    # In server/.env
-   GEMINI_API_KEY=your_gemini_api_key_here
+   ANTHROPIC_API_KEY=your_claude_api_key_here
    ```
 
 3. **Verify Setup:**
-   The chatbot will automatically detect if Gemini AI is available and use it for responses. If the API key is missing or invalid, it will fall back to rule-based responses.
+   The chatbot will automatically detect if Claude is available and use it for responses. If the API key is missing or invalid, it will fall back to rule-based responses.
 
 ## Testing
 

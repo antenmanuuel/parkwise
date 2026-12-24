@@ -1,5 +1,5 @@
-// Use the rule-based replies, so the tests never call the real Gemini API
-process.env.GEMINI_API_KEY = '';
+// Use the rule-based replies, so the tests never call the real Claude API
+process.env.ANTHROPIC_API_KEY = '';
 process.env.JWT_SECRET = 'test-secret';
 
 const request = require('supertest');

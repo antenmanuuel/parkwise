@@ -1,34 +1,34 @@
 /**
- * Test script for Gemini AI integration
- * Run this to verify your Gemini API key is working correctly
+ * Test script for Claude integration
+ * Run this to verify your Claude API key is working correctly
  * 
- * Usage: node scripts/test-gemini.js
+ * Usage: node scripts/test-claude.js
  */
 
 require('dotenv').config();
-const geminiService = require('../services/geminiService');
+const claudeService = require('../services/claudeService');
 
-async function testGeminiIntegration() {
-  console.log('🤖 Testing Gemini AI Integration...\n');
+async function testClaudeIntegration() {
+  console.log('🤖 Testing Claude Integration...\n');
 
   // Check if API key is configured
-  if (!process.env.GEMINI_API_KEY) {
-    console.error('❌ GEMINI_API_KEY not found in environment variables');
-    console.log('Please add your Gemini API key to the .env file:');
-    console.log('GEMINI_API_KEY=your_api_key_here\n');
-    console.log('Get your API key from: https://makersuite.google.com/app/apikey');
+  if (!process.env.ANTHROPIC_API_KEY) {
+    console.error('❌ ANTHROPIC_API_KEY not found in environment variables');
+    console.log('Please add your Claude API key to the .env file:');
+    console.log('ANTHROPIC_API_KEY=your_api_key_here\n');
+    console.log('Get your API key from: https://platform.claude.com/settings/keys');
     process.exit(1);
   }
 
   // Check if service is available
-  if (!geminiService.isAvailable()) {
-    console.error('❌ Gemini service is not available');
+  if (!claudeService.isAvailable()) {
+    console.error('❌ Claude service is not available');
     console.log('Please check your API key configuration');
     process.exit(1);
   }
 
-  console.log('✅ Gemini API key found');
-  console.log('✅ Gemini service is available\n');
+  console.log('✅ Claude API key found');
+  console.log('✅ Claude service is available\n');
 
   // Test basic response generation
   try {
@@ -62,7 +62,7 @@ async function testGeminiIntegration() {
       }
     };
 
-    const response = await geminiService.generateResponse(
+    const response = await claudeService.generateResponse(
       'I need help finding parking on campus',
       testContext
     );
@@ -103,7 +103,7 @@ async function testGeminiIntegration() {
       }
     };
 
-    const intentResponse = await geminiService.generateIntentResponse(
+    const intentResponse = await claudeService.generateIntentResponse(
       'findParking',
       intentContext
     );
@@ -125,7 +125,7 @@ async function testGeminiIntegration() {
     console.log('🧪 Testing error handling...');
 
     // Test with minimal context
-    const minimalResponse = await geminiService.generateResponse(
+    const minimalResponse = await claudeService.generateResponse(
       'What are the parking hours?',
       { user: { firstName: 'Test' } }
     );
@@ -142,7 +142,7 @@ async function testGeminiIntegration() {
     return;
   }
 
-  console.log('🎉 All Gemini AI tests passed successfully!');
+  console.log('🎉 All Claude tests passed successfully!');
   console.log('🚀 Your chatbot is ready to use AI-powered responses!');
   console.log('\nNext steps:');
   console.log('1. Start your server: npm start');
@@ -151,7 +151,7 @@ async function testGeminiIntegration() {
 }
 
 // Run the test
-testGeminiIntegration().catch(error => {
+testClaudeIntegration().catch(error => {
   console.error('💥 Test failed with error:', error);
   process.exit(1);
 });

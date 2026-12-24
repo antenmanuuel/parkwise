@@ -11,7 +11,7 @@ const UserActivity = require('../models/user_activity');
 const Notification = require('../models/notification');
 const NotificationPreferences = require('../models/notification_preferences');
 const PermitType = require('../models/permit_types');
-const geminiService = require('../services/geminiService');
+const claudeService = require('../services/claudeService');
 const buildingsService = require('../services/buildingsService');
 
 /**
@@ -125,12 +125,12 @@ router.post('/chat', verifyToken, async (req, res) => {
         context.parkingData.userHasEV = userCars.some(car => car.bodyType?.toLowerCase().includes('electric') || car.bodyType?.toLowerCase().includes('ev'));
         data = { availableLots, buildingRecommendation, permitTypes: availablePermitTypes };
 
-        // Use Gemini AI for intelligent response
-        if (geminiService.isAvailable()) {
+        // Use Claude for intelligent response
+        if (claudeService.isAvailable()) {
           try {
-            response = await geminiService.generateIntentResponse('findParking', context);
+            response = await claudeService.generateIntentResponse('findParking', context);
           } catch (aiError) {
-            console.log('Gemini AI fallback for findParking:', aiError.message);
+            console.log('Claude fallback for findParking:', aiError.message);
             // Enhanced fallback with user vehicle info
             if (availableLots.length > 0) {
               response = `Great news ${user.firstName}! I found ${availableLots.length} lots with available spaces:\n\n`;
@@ -242,12 +242,12 @@ router.post('/chat', verifyToken, async (req, res) => {
         context.parkingData.buildingRecommendation = buildingParkingInfo;
         data = { buildingRecommendation: buildingParkingInfo };
 
-        // Use Gemini AI for intelligent response
-        if (geminiService.isAvailable()) {
+        // Use Claude for intelligent response
+        if (claudeService.isAvailable()) {
           try {
-            response = await geminiService.generateIntentResponse('buildingParking', context);
+            response = await claudeService.generateIntentResponse('buildingParking', context);
           } catch (aiError) {
-            console.log('Gemini AI fallback for buildingParking:', aiError.message);
+            console.log('Claude fallback for buildingParking:', aiError.message);
             // Fallback response
             const building = buildingParkingInfo.building;
             response = `Here are the closest parking options to ${building.name}:\n\n`;
@@ -292,12 +292,12 @@ router.post('/chat', verifyToken, async (req, res) => {
         context.parkingData.reservations = reservations;
         data = { reservations };
 
-        // Use Gemini AI for intelligent response
-        if (geminiService.isAvailable()) {
+        // Use Claude for intelligent response
+        if (claudeService.isAvailable()) {
           try {
-            response = await geminiService.generateIntentResponse('myReservations', context);
+            response = await claudeService.generateIntentResponse('myReservations', context);
           } catch (aiError) {
-            console.log('Gemini AI fallback for myReservations:', aiError.message);
+            console.log('Claude fallback for myReservations:', aiError.message);
             // Enhanced fallback with vehicle info
             if (reservations.length > 0) {
               response = `Here are your current reservations:\n\n`;
@@ -351,12 +351,12 @@ router.post('/chat', verifyToken, async (req, res) => {
         context.parkingData.permits = permits;
         data = { permits };
 
-        // Use Gemini AI for intelligent response
-        if (geminiService.isAvailable()) {
+        // Use Claude for intelligent response
+        if (claudeService.isAvailable()) {
           try {
-            response = await geminiService.generateIntentResponse('myPermits', context);
+            response = await claudeService.generateIntentResponse('myPermits', context);
           } catch (aiError) {
-            console.log('Gemini AI fallback for myPermits:', aiError.message);
+            console.log('Claude fallback for myPermits:', aiError.message);
             // Enhanced fallback
             if (permits.length > 0) {
               response = `Your active permits:\n\n`;
@@ -412,12 +412,12 @@ router.post('/chat', verifyToken, async (req, res) => {
         context.parkingData.tickets = { unpaid: unpaidTickets, paid: paidTickets };
         data = { unpaidTickets, paidTickets };
 
-        // Use Gemini AI for intelligent response
-        if (geminiService.isAvailable()) {
+        // Use Claude for intelligent response
+        if (claudeService.isAvailable()) {
           try {
-            response = await geminiService.generateIntentResponse('myTickets', context);
+            response = await claudeService.generateIntentResponse('myTickets', context);
           } catch (aiError) {
-            console.log('Gemini AI fallback for myTickets:', aiError.message);
+            console.log('Claude fallback for myTickets:', aiError.message);
             // Enhanced fallback
             if (unpaidTickets.length > 0) {
               const totalOwed = unpaidTickets.reduce((sum, ticket) => sum + ticket.amount, 0);
@@ -485,12 +485,12 @@ router.post('/chat', verifyToken, async (req, res) => {
           notificationPrefs: context.userProfile.notificationPrefs
         };
 
-        // Use Gemini AI for intelligent response
-        if (geminiService.isAvailable()) {
+        // Use Claude for intelligent response
+        if (claudeService.isAvailable()) {
           try {
-            response = await geminiService.generateIntentResponse('myProfile', context);
+            response = await claudeService.generateIntentResponse('myProfile', context);
           } catch (aiError) {
-            console.log('Gemini AI fallback for myProfile:', aiError.message);
+            console.log('Claude fallback for myProfile:', aiError.message);
             // Enhanced profile summary
             response = `👤 Your Parking Profile - ${user.firstName} ${user.lastName}\n\n`;
             response += `📧 ${user.email}\n`;
@@ -553,12 +553,12 @@ router.post('/chat', verifyToken, async (req, res) => {
         context.parkingData.topLots = sortedLots;
         data = { totalSpaces, availableSpaces, occupancyRate, topLots: sortedLots };
 
-        // Use Gemini AI for intelligent response
-        if (geminiService.isAvailable()) {
+        // Use Claude for intelligent response
+        if (claudeService.isAvailable()) {
           try {
-            response = await geminiService.generateIntentResponse('availability', context);
+            response = await claudeService.generateIntentResponse('availability', context);
           } catch (aiError) {
-            console.log('Gemini AI fallback for availability:', aiError.message);
+            console.log('Claude fallback for availability:', aiError.message);
             // Fallback to original logic
             response = `Current campus parking status:\n\n`;
             response += `📊 Overall occupancy: ${occupancyRate}%\n`;
@@ -658,16 +658,22 @@ router.post('/chat', verifyToken, async (req, res) => {
         break;
 
       default:
-        // Use Gemini AI for general conversation and unrecognized intents
-        if (geminiService.isAvailable()) {
+        // Use Claude for general conversation and unrecognized intents
+        if (claudeService.isAvailable()) {
           try {
-            // Get some basic parking data for context
-            const basicLots = await Lot.find({ status: 'Active' }).limit(5).select('name availableSpaces totalSpaces');
-            context.parkingData.availableLots = basicLots;
+            // Give the AI every open lot, plus the closest ones if a building is mentioned
+            const activeLots = await Lot.find({ status: 'Active', availableSpaces: { $gt: 0 } });
+            context.parkingData.availableLots = activeLots;
 
-            response = await geminiService.generateResponse(message, context);
+            const mentionedBuilding = buildingsService.extractBuildingFromMessage(message);
+            if (mentionedBuilding) {
+              context.parkingData.buildingRecommendation =
+                buildingsService.findClosestParkingLots(mentionedBuilding, activeLots, 3);
+            }
+
+            response = await claudeService.generateResponse(message, context);
           } catch (aiError) {
-            console.log('Gemini AI fallback for general message:', aiError.message);
+            console.log('Claude fallback for general message:', aiError.message);
             // Fallback to rule-based responses
             const lowerMessage = message.toLowerCase();
 

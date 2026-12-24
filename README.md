@@ -23,7 +23,7 @@ It runs locally only. There is no live deployment.
 - **Citations and billing:** view and pay citations, see payment history and download PDF receipts.
 - **Event parking:** faculty request spaces for events, and admins approve or deny them.
 - **Admin dashboard:** manage users, lots, permits, citations and contact messages, and export revenue reports as PDF or CSV.
-- **Chatbot:** answers parking questions using live lot data. It uses Google Gemini if you add a key, and built-in replies if you don't.
+- **Chatbot:** answers parking questions using live lot data. It uses Claude Sonnet 5.6 if you add a key, and built-in replies if you don't.
 - **Notifications:** inside the app. Email is turned off for now.
 
 ## Screenshots
@@ -61,6 +61,21 @@ It runs locally only. There is no live deployment.
 <table>
   <tr>
     <td width="50%" valign="top"><b>Your dashboard</b><br>Extend or cancel reservations, and see permits, vehicles, payments and citations.<br><br><img src="docs/screenshots/dashboard.png" alt="Student dashboard with one active reservation"></td>
+    <td width="50%" valign="top"><b>Citations</b><br>See what you owe, and pay it.<br><br><img src="docs/screenshots/citations.png" alt="List of two unpaid citations"></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>Chatbot</b><br>Ask about parking from any page.<br><br><img src="docs/screenshots/chatbot.png" alt="Chatbot answering a question about parking near Javits"></td>
+  </tr>
+</table>
+
+### Event parking and admin
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><b>Request event parking (faculty)</b><br>Submit a request and follow its status.<br><br><img src="docs/screenshots/event-requests.png" alt="Faculty list with one pending event request"></td>
+    <td width="50%" valign="top"><b>Review event requests (admin)</b><br>Open a request to approve or deny it.<br><br><img src="docs/screenshots/admin-events.png" alt="Admin table with one pending event request"></td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><b>Manage lots (admin)</b><br>Add, edit, deactivate or delete lots.<br><br><img src="docs/screenshots/admin-lots.png" alt="Admin table of parking lots"></td>
   </tr>
 </table>
@@ -104,7 +119,7 @@ Set `JWT_SECRET` in `server/.env` to a long random string, such as the output of
 | `server/.env` | `JWT_SECRET` | Signs login tokens | The server won't start |
 | `server/.env` | `STRIPE_SECRET_KEY` | Payments | Paid bookings fail, and free ones still work |
 | `server/.env` | `STRIPE_WEBHOOK_SECRET` | Payment updates sent by Stripe | Webhooks are rejected, and checkout still works |
-| `server/.env` | `GEMINI_API_KEY` | AI chatbot replies | The chatbot uses built-in replies |
+| `server/.env` | `ANTHROPIC_API_KEY` | AI chatbot replies | The chatbot uses built-in replies |
 | `client/.env` | `VITE_REACT_APP_MAPBOX_TOKEN` | Maps | Maps don't load |
 | `client/.env` | `VITE_STRIPE_PUBLISHABLE_KEY` | Card form at checkout | You can't enter a card |
 
@@ -155,7 +170,7 @@ flowchart LR
     subgraph Services["Outside services"]
         Stripe
         Mapbox
-        Gemini["Google Gemini"]
+        Claude["Claude API"]
     end
     UI -->|"JSON + login token"| API
     API -->|Mongoose| DB
@@ -163,7 +178,7 @@ flowchart LR
     UI -->|card details| Stripe
     API -->|charges and refunds| Stripe
     Stripe -.->|webhooks| API
-    API -->|chatbot prompts| Gemini
+    API -->|chatbot prompts| Claude
 ```
 
 Card numbers go straight from the browser to Stripe. The API only receives a payment method ID.
@@ -186,7 +201,7 @@ Card numbers go straight from the browser to Stripe. The API only receives a pay
 flowchart LR
     Request --> CORS --> JSON["JSON parser"] --> Auth["middleware/auth.js<br/>token and role checks"] --> Routes["routes/<br/>business logic"]
     Routes --> Utils["utils/<br/>pricing, capacity, expiry"]
-    Routes --> Services["services/<br/>email, Gemini, buildings"]
+    Routes --> Services["services/<br/>email, Claude, buildings"]
     Routes --> Models["models/<br/>Mongoose schemas"]
     Utils --> Models
     Models --> DB[(MongoDB)]
@@ -225,6 +240,8 @@ sequenceDiagram
 - **No overbooking:** checking for a space and taking it is a single database update (`utils/lotCapacity.js`), so two people can't get the last space.
 - **Failures are undone:** if a step fails after the space is taken, the API releases the space and refunds the card.
 - **The server sets the price** (`utils/pricing.js`), whatever the client sends.
+- **Limits:** a reservation can last up to 7 days, and you can have one active reservation at a time.
+- **Extending** follows the same rules as booking. Paid time needs a card, and weekdays in a permit lot need a valid permit.
 
 | Lot type | Price |
 |---|---|
@@ -257,7 +274,7 @@ erDiagram
 | Area | Tools |
 |---|---|
 | Client | React 18, React Router, Vite, Tailwind CSS 4, Axios, Mapbox (`react-map-gl`), Recharts, Stripe Elements |
-| Server | Express, Mongoose, JSON Web Tokens, bcryptjs, express-validator, Stripe, PDFKit, Google Gen AI SDK |
+| Server | Express, Mongoose, JSON Web Tokens, bcryptjs, express-validator, Stripe, PDFKit, Anthropic SDK |
 | Tests | Jest, Supertest, MongoDB Memory Server, Cypress |
 
 ## Project structure
@@ -279,7 +296,7 @@ parkwise/
 │   ├── models/             # Mongoose schemas
 │   ├── routes/             # API endpoints
 │   ├── scripts/            # Manual tools
-│   ├── services/           # Email, Gemini, building lookup
+│   ├── services/           # Email, Claude, building lookup
 │   ├── tests/              # Jest tests and the concurrency script
 │   ├── utils/              # Pricing, capacity, expiry, notifications
 │   ├── server.js           # Entry point
@@ -288,7 +305,7 @@ parkwise/
 └── docs/screenshots/       # Images used in this README
 ```
 
-The `HEROKU_*.md` files describe an old deployment and aren't needed. For more on the chatbot, see [CHATBOT_FEATURE.md](CHATBOT_FEATURE.md) and [GEMINI_SETUP.md](GEMINI_SETUP.md).
+The `HEROKU_*.md` files describe an old deployment and aren't needed. For more on the chatbot, see [CHATBOT_FEATURE.md](CHATBOT_FEATURE.md) and [CLAUDE_SETUP.md](CLAUDE_SETUP.md).
 
 ## Testing
 
@@ -329,7 +346,7 @@ npm run test:concurrency -- --users 20 --capacity 5
 | `npm run lint` | `client` | Checks the client code with ESLint |
 | `npm run build` | `client` | Builds the client into `client/dist` |
 | `npm run sync:lots` | `server` | Applies changes in `data/sbuParkingLots.json` to your database |
-| `npm run test:gemini` | `server` | Checks your Gemini key |
+| `npm run test:claude` | `server` | Checks your Claude API key |
 
 ## API reference
 
