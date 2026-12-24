@@ -102,7 +102,7 @@ const EventParkingConfirmation = ({ darkMode }) => {
                         </div>
                         <div className="ml-3">
                             <p className="text-sm text-gray-700">
-                                You will receive an email notification when your request is reviewed. You can also check the status of your request at any time from your requests page.
+                                You will get a notification in ParkWise when your request is reviewed. You can also check the status of your request at any time from your requests page.
                             </p>
                         </div>
                     </div>

@@ -708,7 +708,7 @@ const ContactSubmissions = ({ darkMode, isAuthenticated }) => {
                                                             ) : (
                                                                 <>
                                                                     <FaReply className="mr-2" />
-                                                                    {isInternalNote ? 'Add Internal Note' : 'Send Follow-up'}
+                                                                    {isInternalNote ? 'Add Internal Note' : 'Add Follow-up'}
                                                                 </>
                                                             )}
                                                         </button>

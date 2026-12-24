@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { UserService, AuthService, NotificationService } from '../utils/api';
+import { EMAIL_ENABLED } from '../utils/features';
 import { FaEnvelope, FaBell, FaCheck, FaTimes, FaParking, FaExclamationTriangle, FaClock, FaInfoCircle, FaUserShield, FaUsers } from 'react-icons/fa';
 
 const Settings = ({ darkMode, user }) => {
@@ -560,7 +561,7 @@ const Settings = ({ darkMode, user }) => {
                                             </h3>
 
                                             <div className={`p-4 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                                                <div className="flex items-center justify-between mb-4">
+                                                {EMAIL_ENABLED && <div className="flex items-center justify-between mb-4">
                                                     <div className="flex items-center">
                                                         <FaEnvelope className={`text-lg mr-2 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`} />
                                                         <span className={darkMode ? 'text-white' : 'text-gray-900'}>Email Notifications</span>
@@ -575,7 +576,7 @@ const Settings = ({ darkMode, user }) => {
                                                         {notificationPreferences.enableEmail ? <FaCheck className="mr-1" /> : <FaTimes className="mr-1" />}
                                                         {notificationPreferences.enableEmail ? 'Enabled' : 'Disabled'}
                                                     </button>
-                                                </div>
+                                                </div>}
 
                                                 <div className="flex items-center justify-between">
                                                     <div className="flex items-center">
@@ -600,7 +601,7 @@ const Settings = ({ darkMode, user }) => {
                                         {user?.userType === 'admin' && (
                                             <>
                                                 {/* Admin Email Notification Settings */}
-                                                {notificationPreferences.enableEmail && (
+                                                {EMAIL_ENABLED && notificationPreferences.enableEmail && (
                                                     <div className="space-y-4">
                                                         <h3 className={`font-medium text-lg ${darkMode ? 'text-gray-200' : 'text-gray-700'}`}>
                                                             Administrative Email Notifications
@@ -730,7 +731,7 @@ const Settings = ({ darkMode, user }) => {
                                         )}
 
                                         {/* Regular User Email Notification Type Settings */}
-                                        {user?.userType !== 'admin' && notificationPreferences.enableEmail && (
+                                        {EMAIL_ENABLED && user?.userType !== 'admin' && notificationPreferences.enableEmail && (
                                             <div className="space-y-4">
                                                 <h3 className={`font-medium text-lg ${darkMode ? 'text-gray-200' : 'text-gray-700'}`}>
                                                     Email Notification Types

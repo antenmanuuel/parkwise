@@ -10,10 +10,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthService } from '../utils/api';
+import { EMAIL_ENABLED } from '../utils/features';
 import { getTheme } from '../utils/theme';
 
 // Same message whether or not the email exists, so the form can't be used to find accounts
-const SENT_MESSAGE = 'If an account uses that email, we’ve sent a link to reset your password. It expires in 1 hour.';
+const SENT_MESSAGE = EMAIL_ENABLED
+  ? 'If an account uses that email, we’ve sent a link to reset your password. It expires in 1 hour.'
+  : 'If an account uses that email, its reset link is printed in the server’s terminal. It expires in 1 hour.';
 
 const validateEmail = (value) => {
   if (!value) return 'Enter your email.';
@@ -56,11 +59,13 @@ const ForgotPassword = ({ darkMode }) => {
       <div className="max-w-md mx-auto px-4 sm:px-6 py-12 md:py-16">
         <Link to="/login" className={`text-sm hover:underline ${t.muted}`}>← Sign in</Link>
         <h1 className={`mt-3 text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>Reset your password</h1>
-        <p className={`mt-1 ${t.body}`}>Enter the email on your account and we’ll send you a reset link.</p>
+        <p className={`mt-1 ${t.body}`}>{EMAIL_ENABLED
+          ? 'Enter the email on your account and we’ll send you a reset link.'
+          : 'Email is turned off for now, so the reset link is printed in the server’s terminal.'}</p>
 
         {sent ? (
           <div className={`mt-6 rounded-md border border-l-4 border-l-sbu px-4 py-3 text-sm ${t.border} ${t.surface}`} role="status">
-            <p className={`font-medium ${t.heading}`}>Check your email</p>
+            <p className={`font-medium ${t.heading}`}>{EMAIL_ENABLED ? 'Check your email' : 'Check the server’s terminal'}</p>
             <p className={`mt-1 ${t.body}`}>{SENT_MESSAGE}</p>
             <div className="mt-3 flex gap-4">
               <Link to="/login" className={t.link}>Back to sign in</Link>
@@ -84,7 +89,7 @@ const ForgotPassword = ({ darkMode }) => {
             {visibleError && <p id="forgot-email-error" className="mt-1 text-sm text-red-600">{visibleError}</p>}
 
             <button type="submit" disabled={isLoading} className={`mt-5 w-full ${t.btn.primary} py-2.5`}>
-              {isLoading ? 'Sending…' : 'Send reset link'}
+              {isLoading ? 'Sending…' : EMAIL_ENABLED ? 'Send reset link' : 'Get reset link'}
             </button>
           </form>
         )}

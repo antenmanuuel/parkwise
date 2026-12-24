@@ -89,7 +89,7 @@ const ResetPassword = ({ darkMode }) => {
             return (
                 <div className="mt-6 rounded-md border border-red-300 px-4 py-3 text-sm" role="alert">
                     <p className="font-medium text-red-600">This reset link is incomplete</p>
-                    <p className={`mt-1 ${t.body}`}>Open the link from your email again, or request a new one.</p>
+                    <p className={`mt-1 ${t.body}`}>Open your reset link again, or request a new one.</p>
                     <Link to="/forgot-password" className={`mt-3 inline-block ${t.link}`}>Request a new link</Link>
                 </div>
             );

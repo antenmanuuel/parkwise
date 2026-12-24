@@ -337,7 +337,6 @@ const EventParkingRequest = ({ darkMode, user, isAuthenticated }) => {
                     <ul className="list-disc ml-5 text-gray-700">
                         <li>Please submit your request at least two weeks before the event date</li>
                         <li>Larger events may require additional planning time</li>
-                        <li>You will receive a confirmation email once your request is submitted</li>
                     </ul>
                 </div>
             </div>

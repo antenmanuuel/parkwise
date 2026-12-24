@@ -16,6 +16,10 @@ const nodemailer = require('nodemailer');
 // Load environment variables for email configuration
 require('dotenv').config();
 
+// Email is turned off for now. To turn it back on, set this to true, add EMAIL_USER and
+// EMAIL_PASSWORD to server/.env, and set EMAIL_ENABLED in client/src/utils/features.js.
+const EMAIL_ENABLED = false;
+
 // Variables to track email configuration state
 let transporter;
 let emailConfigured = false;
@@ -30,8 +34,10 @@ const DEFAULT_CLIENT_URL = process.env.CLIENT_BASE_URL || 'http://localhost:5173
  * It requires EMAIL_USER and EMAIL_PASSWORD environment variables to be set.
  * If these are missing, the service will operate in "log-only" mode.
  */
-// Only configure email if credentials are provided
-if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
+// Only configure email if it's turned on and credentials are provided
+if (!EMAIL_ENABLED) {
+    console.log('Email is turned off. Password reset links are printed here instead.');
+} else if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
     console.log('Initializing email service with:', process.env.EMAIL_USER);
 
     // Create reusable transporter using Gmail SMTP

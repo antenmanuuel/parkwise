@@ -24,7 +24,7 @@ It runs locally only. There is no live deployment.
 - **Event parking:** faculty request spaces for events, and admins approve or deny them.
 - **Admin dashboard:** manage users, lots, permits, citations and contact messages, and export revenue reports as PDF or CSV.
 - **Chatbot:** answers parking questions using live lot data. It uses Google Gemini if you add a key, and built-in replies if you don't.
-- **Notifications:** in the app, and by email if you set up a Gmail account.
+- **Notifications:** inside the app. Email is turned off for now.
 
 ## Screenshots
 
@@ -105,7 +105,6 @@ Set `JWT_SECRET` in `server/.env` to a long random string, such as the output of
 | `server/.env` | `STRIPE_SECRET_KEY` | Payments | Paid bookings fail, and free ones still work |
 | `server/.env` | `STRIPE_WEBHOOK_SECRET` | Payment updates sent by Stripe | Webhooks are rejected, and checkout still works |
 | `server/.env` | `GEMINI_API_KEY` | AI chatbot replies | The chatbot uses built-in replies |
-| `server/.env` | `EMAIL_USER`, `EMAIL_PASSWORD` | Sends email through Gmail | No email is sent |
 | `client/.env` | `VITE_REACT_APP_MAPBOX_TOKEN` | Maps | Maps don't load |
 | `client/.env` | `VITE_STRIPE_PUBLISHABLE_KEY` | Card form at checkout | You can't enter a card |
 
@@ -157,7 +156,6 @@ flowchart LR
         Stripe
         Mapbox
         Gemini["Google Gemini"]
-        Gmail
     end
     UI -->|"JSON + login token"| API
     API -->|Mongoose| DB
@@ -166,7 +164,6 @@ flowchart LR
     API -->|charges and refunds| Stripe
     Stripe -.->|webhooks| API
     API -->|chatbot prompts| Gemini
-    API -->|email| Gmail
 ```
 
 Card numbers go straight from the browser to Stripe. The API only receives a payment method ID.
@@ -260,7 +257,7 @@ erDiagram
 | Area | Tools |
 |---|---|
 | Client | React 18, React Router, Vite, Tailwind CSS 4, Axios, Mapbox (`react-map-gl`), Recharts, Stripe Elements |
-| Server | Express, Mongoose, JSON Web Tokens, bcryptjs, express-validator, Stripe, Nodemailer, PDFKit, Google Gen AI SDK |
+| Server | Express, Mongoose, JSON Web Tokens, bcryptjs, express-validator, Stripe, PDFKit, Google Gen AI SDK |
 | Tests | Jest, Supertest, MongoDB Memory Server, Cypress |
 
 ## Project structure
@@ -432,6 +429,7 @@ All paths start with `http://localhost:8080`. Send the login token as `Authoriza
 | Port 8080 is busy | The server moves to the next free port, but the client still uses 8080. Stop the other program, or update `VITE_REACT_APP_API_URL` in `client/.env`. |
 | `CORS blocked request` | Open the client at `http://localhost:5173`, or set `CLIENT_URL` to the address you use. |
 | "Account is pending approval" | Sign in as the admin and approve the account. |
+| Forgot your password | Email is off, so request a reset and open the link printed in the server's terminal. |
 | A change to `.env` has no effect | Restart the server or client. |
 
 ## License
