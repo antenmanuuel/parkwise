@@ -187,3 +187,60 @@ test('expired reservations give their space back once', async () => {
     expect((await Reservation.findOne()).status).toBe('completed');
     expect(await spacesLeft(lot)).toBe(5);
 });
+
+test('a permit lot only sells the permits it accepts', async () => {
+    const lot = await createLot({ rateType: 'Permit-based', semesterRate: 90, permitTypes: ['Resident Zone 3'], features: {} });
+    const res = await book(await createUser(), lot, { permitType: 'Faculty/Staff Red Zone', paymentInfo: card });
+    expect(res.status).toBe(400);
+    expect(mockCharges).toHaveLength(0);
+});
+
+test('a reservation can be at most 7 days long', async () => {
+    const lot = await createLot();
+    const user = await createUser();
+    expect((await book(user, lot, { endTime: new Date(9999, 0, 1), paymentInfo: card })).status).toBe(400);
+
+    const { reservationId } = (await book(user, lot, { paymentInfo: card })).body.data.reservation;
+    expect((await post(user, `/${reservationId}/extend`, { additionalHours: 1e6, ...card })).status).toBe(400);
+});
+
+test('weekdays are charged even if the booking starts on a weekend', async () => {
+    const user = await createUser();
+    const sunday = { startTime: new Date(2030, 0, 6, 10), endTime: new Date(2030, 0, 6, 12) };
+    const booked = await book(user, await createLot(), sunday);
+    const { reservationId } = booked.body.data.reservation;
+    expect((await post(user, `/${reservationId}/extend`, { additionalHours: 24 })).status).toBe(402);
+
+    const res = await book(await createUser(), await createLot(), { ...sunday, endTime: monday(12) });
+    expect(res.status).toBe(402);
+});
+
+test('a free weekend in a permit lot cannot be extended into the week without a permit', async () => {
+    const lot = await createLot({ rateType: 'Permit-based', semesterRate: 90, features: {} });
+    const user = await createUser();
+    const booked = await book(user, lot, { startTime: new Date(2030, 0, 6, 10), endTime: new Date(2030, 0, 6, 12) });
+    const res = await post(user, `/${booked.body.data.reservation.reservationId}/extend`, { additionalHours: 24 });
+    expect(res.status).toBe(400);
+});
+
+test('cancelling twice at once refunds and frees the space only once', async () => {
+    const lot = await createLot({ availableSpaces: 3 });
+    const user = await createUser();
+    const { reservationId } = (await book(user, lot, { paymentInfo: card })).body.data.reservation;
+
+    const responses = await Promise.all([1, 2, 3].map(() => post(user, `/${reservationId}/cancel`, {})));
+
+    expect(responses.filter(res => res.status === 200)).toHaveLength(1);
+    expect(mockRefunds).toHaveLength(1);
+    expect(await spacesLeft(lot)).toBe(3);
+});
+
+test("a booking can't use another user's car", async () => {
+    const lot = await createLot();
+    const owner = await createUser();
+    await book(owner, lot, { paymentInfo: card });
+    const { vehicleInfo: carId } = await Reservation.findOne({ user: owner.id });
+
+    const res = await book(await createUser(), lot, { vehicleInfo: { carId: String(carId) }, paymentInfo: card });
+    expect(res.status).toBe(400);
+});

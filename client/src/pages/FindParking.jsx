@@ -1691,7 +1691,7 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                             <BookingSteps current={3} darkMode={darkMode} />
                             <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${t.heading}`}>You're booked</h1>
                             <p className={t.body}>
-                                Your space at {selectedLot?.name} is reserved. We've emailed a confirmation to your account address.
+                                Your space at {selectedLot?.name} is reserved.
                             </p>
                         </header>
 

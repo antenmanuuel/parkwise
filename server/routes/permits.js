@@ -29,7 +29,7 @@ const { updateExpiredPermits } = require('../utils/permitUtils');
 const NotificationHelper = require('../utils/notificationHelper');
 const emailService = require('../services/emailService');
 const Lot = require('../models/lot');
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../config/stripe');
 const Reservation = require('../models/reservation');
 const User = require('../models/users');
 
@@ -249,7 +249,7 @@ router.post('/', verifyToken, isAdmin, async (req, res) => {
                   description: `Payment for ${savedPermit.permitName} Permit - Valid until ${new Date(savedPermit.endDate).toLocaleDateString()}`
                 } : null
               },
-              process.env.CLIENT_BASE_URL || process.env.PROD_CLIENT_URL || 'https://p4sbu-parking-app-8897a44819c2.herokuapp.com' || 'http://localhost:5173'
+              process.env.CLIENT_BASE_URL || 'http://localhost:5173'
             );
             console.log('Permit creation email sent:', emailResult.messageId);
           }
@@ -399,7 +399,7 @@ router.put('/:id', verifyToken, isAdmin, async (req, res) => {
                     description: `Payment for ${updatedPermit.permitName} Permit - Valid until ${new Date(updatedPermit.endDate).toLocaleDateString()}`
                   } : null
                 },
-                process.env.CLIENT_BASE_URL || process.env.PROD_CLIENT_URL || 'https://p4sbu-parking-app-8897a44819c2.herokuapp.com' || 'http://localhost:5173'
+                process.env.CLIENT_BASE_URL || 'http://localhost:5173'
               );
               console.log('Permit update email sent:', emailResult.messageId);
             }

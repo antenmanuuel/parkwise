@@ -9,15 +9,16 @@ const MS_PER_HOUR = 60 * 60 * 1000;
 
 const isWeekendDay = (date) => date.getDay() === 0 || date.getDay() === 6;
 
-const getMeteredHours = (start, end) => {
+/** Weekday hours between start and end that fall between openHour and closeHour. */
+const getWeekdayHours = (start, end, openHour, closeHour) => {
     let hours = 0;
     const day = new Date(start);
     day.setHours(0, 0, 0, 0);
 
     while (day < end) {
         if (!isWeekendDay(day)) {
-            const open = new Date(day).setHours(METER_START_HOUR, 0, 0, 0);
-            const close = new Date(day).setHours(METER_END_HOUR, 0, 0, 0);
+            const open = new Date(day).setHours(openHour, 0, 0, 0);
+            const close = new Date(day).setHours(closeHour, 0, 0, 0);
             hours += Math.max(0, Math.min(end.getTime(), close) - Math.max(start.getTime(), open)) / MS_PER_HOUR;
         }
         day.setDate(day.getDate() + 1);
@@ -31,16 +32,18 @@ const isMeteredLot = (lot) => Array.isArray(lot.features)
     ? lot.features.includes('Metered Parking')
     : Boolean(lot.features?.isMetered);
 
-/** Price of an hourly lot. Reservations that start on a weekend are free. */
+/** Price of an hourly lot. Weekend hours are free. */
 export const calculateHourlyPrice = (lot, startTime, endTime) => {
     const start = new Date(startTime);
     const end = new Date(endTime);
-    if (isNaN(start) || isNaN(end) || isWeekendDay(start)) return 0;
+    if (isNaN(start) || isNaN(end)) return 0;
 
     const metered = isMeteredLot(lot);
-    const hours = metered ? getMeteredHours(start, end) : (end - start) / MS_PER_HOUR;
+    const hours = metered
+        ? getWeekdayHours(start, end, METER_START_HOUR, METER_END_HOUR)
+        : getWeekdayHours(start, end, 0, 24);
     const rate = metered ? (lot.hourlyRate || 2.50) : (lot.hourlyRate || 0);
-    return Math.round(Math.max(0, hours) * rate * 100) / 100;
+    return Math.round(hours * rate * 100) / 100;
 };
 
 /** Extra cost of moving a reservation's end time from currentEnd to newEnd. */
@@ -57,7 +60,7 @@ export const calculateExtensionPrice = (lot, startTime, currentEnd, newEnd) => {
  */
 export const getReservationPrice = (lot, startTime, endTime, { hasLotPermit = false, hasAnyPermit = false } = {}) => {
     const start = new Date(startTime);
-    if (isWeekendDay(start)) return { price: 0, freeReason: 'Weekend parking is free' };
+    if (getWeekdayHours(start, new Date(endTime), 0, 24) === 0) return { price: 0, freeReason: 'Weekend parking is free' };
     if (hasLotPermit) return { price: 0, freeReason: 'Valid permit' };
 
     if (lot.rateType === 'Hourly') {

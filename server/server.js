@@ -58,21 +58,21 @@ try {
 
     //  PAYMENT PROCESSING SETUP 
     // Initialize Stripe payment processing API
-    const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    const stripe = require('./config/stripe');
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
     //  EXPRESS APPLICATION SETUP 
     // Create Express application instance
     const app = express();
-    // Set server port, defaulting to 5000 if not specified in environment
-    const PORT = process.env.PORT || 5000;
+    // Set server port. The client expects 8080 unless told otherwise
+    const PORT = process.env.PORT || 8080;
     // JWT secret for authentication tokens
     const JWT_SECRET = process.env.JWT_SECRET;
 
     //  CONFIGURATION VALIDATION 
     // Check if Stripe keys are set to ensure payment functionality works
     if (!process.env.STRIPE_SECRET_KEY) {
-        console.warn('Stripe secret key not provided. Payment processing will be limited.');
+        console.warn('Stripe secret key not provided. Payments will not work.');
     } else {
         console.log('Stripe API configured successfully');
     }
@@ -98,8 +98,8 @@ try {
             const allowedOrigins = [
                 'http://localhost:3000',  // React development server
                 'http://localhost:5173',  // Vite development server
+                'http://127.0.0.1:5173',  // The address Vite prints when it starts
                 process.env.CLIENT_URL,   // Dynamic client URL from environment variable
-                process.env.NODE_ENV === 'production' ? 'https://p4sbu-parking-app.herokuapp.com' : null, // Production URL
             ].filter(Boolean); // Remove null/undefined values
 
             // Allow requests with no origin (like mobile apps or curl requests)
@@ -320,14 +320,14 @@ try {
                 });
 
                 //  GRACEFUL SHUTDOWN HANDLING 
-                // Setup proper shutdown on SIGTERM signal (e.g., Heroku shutdown)
+                // Setup proper shutdown on SIGTERM signal
                 // This ensures all connections are closed properly
                 process.on('SIGTERM', () => {
                     console.log('SIGTERM signal received: closing HTTP server');
                     server.close(() => {
                         console.log('HTTP server closed');
                         // Close MongoDB connection to prevent data corruption
-                        mongoose.connection.close(false, () => {
+                        mongoose.connection.close().then(() => {
                             console.log('MongoDB connection closed');
                             process.exit(0);
                         });

@@ -20,12 +20,12 @@ const User = require('../models/users');
 const Permit = require('../models/permits');
 const NotificationHelper = require('../utils/notificationHelper');
 const emailService = require('../services/emailService');
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../config/stripe');
 const Car = require('../models/car');
 const { updateExpiredReservations } = require('../utils/reservationUtils');
 const RevenueStatistics = require('../models/revenue_statistics');
 const { claimSpace, releaseSpace } = require('../utils/lotCapacity');
-const { calculateHourlyPrice, isWeekendDay } = require('../utils/pricing');
+const { calculateHourlyPrice, isWeekendOnly, isValidPeriod, MAX_RESERVATION_DAYS } = require('../utils/pricing');
 
 /**
  * Helper function to generate a unique reservation ID
@@ -229,6 +229,18 @@ router.post('/:id/cancel', verifyToken, async (req, res) => {
             });
         }
 
+        // Claim the cancellation first, so two requests at once can't both refund it and free the space
+        const claimed = await Reservation.findOneAndUpdate(
+            { _id: reservation._id, status: { $in: ['active', 'pending'] } },
+            { $set: { status: 'cancelled' } }
+        );
+        if (!claimed) {
+            return res.status(409).json({
+                success: false,
+                message: 'This reservation has already been cancelled or completed'
+            });
+        }
+
         // Get lot information for determining if it's metered/permit-based
         const lot = reservation.lotId ? await Lot.findById(reservation.lotId) : null;
         const isPermitBasedLot = lot && lot.rateType === 'Permit-based';
@@ -384,7 +396,7 @@ router.post('/:id/cancel', verifyToken, async (req, res) => {
                             totalPrice: reservation.totalPrice,
                             refundInfo: reservation.refundInfo || null
                         },
-                        process.env.CLIENT_BASE_URL || process.env.PROD_CLIENT_URL || 'https://p4sbu-parking-app-8897a44819c2.herokuapp.com' || 'http://localhost:5173'
+                        process.env.CLIENT_BASE_URL || 'http://localhost:5173'
                     );
 
                     console.log(`Reservation cancellation email sent to ${user.email}: ${emailResult.success ? emailResult.messageId || 'success' : 'failed'}`);
@@ -479,6 +491,22 @@ router.post('/:id/extend', verifyToken, async (req, res) => {
         // Calculate new end time
         const currentEndTime = new Date(reservation.endTime);
         const newEndTime = new Date(currentEndTime.getTime() + (additionalHours * 60 * 60 * 1000));
+
+        if (!isValidPeriod(reservation.startTime, newEndTime)) {
+            return res.status(400).json({
+                success: false,
+                message: `A reservation can be at most ${MAX_RESERVATION_DAYS} days long`
+            });
+        }
+
+        // A free weekend spot in a permit lot can't be stretched into the week
+        if (reservation.lotId?.rateType === 'Permit-based' && reservation.totalPrice === 0 &&
+            !reservation.compatiblePermitId && !isWeekendOnly(reservation.startTime, newEndTime)) {
+            return res.status(400).json({
+                success: false,
+                message: 'You need a permit to park in this lot on weekdays'
+            });
+        }
 
         // Calculate additional price
         let additionalPrice = 0;
@@ -625,7 +653,7 @@ router.post('/:id/extend', verifyToken, async (req, res) => {
                                 extensionMessage: `Your reservation has been extended for ${additionalHours} additional hours.`
                             }
                         },
-                        process.env.CLIENT_BASE_URL || process.env.PROD_CLIENT_URL || 'https://p4sbu-parking-app-8897a44819c2.herokuapp.com' || 'http://localhost:5173'
+                        process.env.CLIENT_BASE_URL || 'http://localhost:5173'
                     );
 
                     console.log(`Reservation extension email sent to ${user.email}: ${emailResult.success ? emailResult.messageId || 'success' : 'failed'}`);
@@ -724,9 +752,12 @@ router.post('/', verifyToken, async (req, res) => {
 
         const startDate = new Date(startTime);
         const endDate = new Date(endTime);
-        if (isNaN(startDate) || isNaN(endDate) || endDate <= startDate) {
-            return res.status(400).json({ message: 'The end time must be after the start time' });
+        if (!isValidPeriod(startDate, endDate)) {
+            return res.status(400).json({
+                message: `The end time must be after the start time, and at most ${MAX_RESERVATION_DAYS} days later`
+            });
         }
+        const isWeekend = isWeekendOnly(startDate, endDate);
 
         // Get user information
         const user = await User.findById(req.user.userId);
@@ -762,7 +793,7 @@ router.post('/', verifyToken, async (req, res) => {
         let totalPrice = 0;
         if (lot.rateType === 'Hourly') {
             totalPrice = calculateHourlyPrice(lot, startDate, endDate);
-        } else if (lot.rateType === 'Permit-based' && !isWeekendDay(startDate)) {
+        } else if (lot.rateType === 'Permit-based' && !isWeekend) {
             totalPrice = lot.semesterRate || 0;
         }
 
@@ -812,17 +843,13 @@ router.post('/', verifyToken, async (req, res) => {
             }
         }
 
-        // Check if this is a reservation starting on a weekend
-        const startTimeDay = new Date(startTime).getDay();
-        const isWeekend = startTimeDay === 0 || startTimeDay === 6; // 0 = Sunday, 6 = Saturday
-
         // If reservation is on a weekend, it's free
         if (isWeekend) {
             permitCompatible = true;
             if (validUserPermits.length > 0) {
                 compatiblePermitId = validUserPermits[0]._id; // Use the first valid permit if available
             }
-            console.log(`Weekend reservation (day ${startTimeDay}) - parking is free for all lot types`);
+            console.log(`Weekend reservation - parking is free for all lot types`);
         }
         // Otherwise, check the time-based rules for weekdays
         else {
@@ -856,6 +883,12 @@ router.post('/', verifyToken, async (req, res) => {
             });
         }
 
+        // Paying for a permit lot buys a permit, so it has to be one this lot accepts
+        const newPermitType = typeof permitType === 'string' ? permitType.trim().replace(/ Permit$/, '') : '';
+        if (lot.rateType === 'Permit-based' && totalPrice > 0 && !lot.permitTypes.includes(newPermitType)) {
+            return res.status(400).json({ message: 'This lot does not accept that permit type' });
+        }
+
         // Process vehicle information
         if (!vehicleInfo) {
             return res.status(400).json({ message: 'Vehicle information is required' });
@@ -863,7 +896,7 @@ router.post('/', verifyToken, async (req, res) => {
         let car;
         if (typeof vehicleInfo === 'string' || (vehicleInfo.carId && typeof vehicleInfo.carId === 'string')) {
             const carId = typeof vehicleInfo === 'string' ? vehicleInfo : vehicleInfo.carId;
-            car = await Car.findById(carId);
+            car = await Car.findOne({ _id: carId, userId: req.user.userId });
             if (!car) {
                 return res.status(400).json({ message: 'Invalid vehicle information' });
             }
@@ -1055,15 +1088,6 @@ router.post('/', verifyToken, async (req, res) => {
                 // Generate a unique permit number
                 const permitNumber = `P-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
 
-                // Trim permitType to remove any trailing/leading spaces
-                const cleanPermitType = permitType ? permitType.trim() : permitType;
-
-                // Extract the base permit type without the word "Permit" if present
-                let basePermitType = cleanPermitType;
-                if (basePermitType && basePermitType.endsWith(' Permit')) {
-                    basePermitType = basePermitType.replace(' Permit', '');
-                }
-
                 // Create a new permit with end date 4 months from now
                 const fourMonthsFromNow = new Date();
                 fourMonthsFromNow.setMonth(fourMonthsFromNow.getMonth() + 4);
@@ -1073,8 +1097,8 @@ router.post('/', verifyToken, async (req, res) => {
 
                 newPermit = new Permit({
                     permitNumber,
-                    permitName: `${cleanPermitType}`,
-                    permitType: basePermitType,
+                    permitName: newPermitType,
+                    permitType: newPermitType,
                     userId: req.user.userId,
                     userFullName: `${user.firstName} ${user.lastName}`,
                     userEmail: user.email,
@@ -1112,7 +1136,7 @@ router.post('/', verifyToken, async (req, res) => {
                     await NotificationHelper.createSystemNotification(
                         req.user.userId,
                         'New Permit Created',
-                        `Your ${cleanPermitType} permit has been created and is now active until ${fourMonthsFromNow.toLocaleDateString()}.`,
+                        `Your ${newPermitType} permit has been created and is now active until ${fourMonthsFromNow.toLocaleDateString()}.`,
                         '/dashboard'
                     );
 
@@ -1132,7 +1156,7 @@ router.post('/', verifyToken, async (req, res) => {
                                     status: 'Permit Created',
                                     totalPrice: newPermit.price,
                                     permitDetails: {
-                                        permitType: cleanPermitType,
+                                        permitType: newPermitType,
                                         permitNumber: newPermit.permitNumber
                                     },
                                     // Add receipt information if payment was processed
@@ -1142,10 +1166,10 @@ router.post('/', verifyToken, async (req, res) => {
                                         paymentMethod: stripePaymentMethodId ? 'Credit Card' : 'Online Payment',
                                         receiptUrl: stripeReceiptUrl || null,
                                         amount: newPermit.price,
-                                        description: `Payment for ${cleanPermitType} Permit - Valid until ${fourMonthsFromNow.toLocaleDateString()}`
+                                        description: `Payment for ${newPermitType} Permit - Valid until ${fourMonthsFromNow.toLocaleDateString()}`
                                     } : null
                                 },
-                                process.env.CLIENT_BASE_URL || process.env.PROD_CLIENT_URL || 'https://p4sbu-parking-app-8897a44819c2.herokuapp.com' || 'http://localhost:5173'
+                                process.env.CLIENT_BASE_URL || 'http://localhost:5173'
                             );
 
                             console.log(`Permit creation email sent to ${user.email}: ${emailResult.success ? emailResult.messageId || 'success' : 'failed'}`);
@@ -1177,7 +1201,7 @@ router.post('/', verifyToken, async (req, res) => {
         }
 
         // Track if this price was adjusted due to time-based rules
-        const isWeekendParking = new Date(startTime).getDay() === 0 || new Date(startTime).getDay() === 6;
+        const isWeekendParking = isWeekend;
         const startHour = new Date(startTime).getHours();
         const isMeteredLotWithTimeDiscount = (lot.features && lot.features.isMetered) &&
             (startHour < 7 || startHour >= 19 || isWeekendParking);
@@ -1243,7 +1267,7 @@ router.post('/', verifyToken, async (req, res) => {
                         user.email,
                         `${user.firstName} ${user.lastName}`,
                         savedReservation,
-                        process.env.CLIENT_BASE_URL || process.env.PROD_CLIENT_URL || 'https://p4sbu-parking-app-8897a44819c2.herokuapp.com' || 'http://localhost:5173'
+                        process.env.CLIENT_BASE_URL || 'http://localhost:5173'
                     );
 
                     console.log(`Reservation confirmation email sent to ${user.email}: ${emailResult.success ? emailResult.messageId || 'success' : 'failed'}`);

@@ -11,7 +11,7 @@ ParkWise: a Stony Brook University parking management system (CSE 416 team proje
 Install each package separately (`cd server && npm install`, `cd client && npm install`). The root build runs the client install with `--force`.
 
 Server (`cd server`):
-- `npm run dev`: nodemon. `npm start`: plain node. Requires `server/.env` with at least `JWT_SECRET` (the process exits without it) and `MONGODB_URI`.
+- `npm run dev`: nodemon. `npm start`: plain node. Requires `server/.env` with at least `JWT_SECRET` (the process exits without it) and `MONGODB_URI`. Copy `.env.example` in `server/` and `client/` to get started.
 - `npm test`: Jest with `--detectOpenHandles`. Coverage is always on (`jest.config.js`).
 - Run a single file with `npx jest tests/lots.test.js`, or a single test with `npx jest tests/lots.test.js -t "test name"`.
 - `npm run test:concurrency` (or `node server/tests/concurrencyTest.js -u 20 -c 5` from the root) runs a race test that has many users booking a limited lot through the API. Start the server first, with the same `.env`. It refuses to run against a non-local `MONGODB_URI`. It writes `concurrency-test-results-*.json` files.
@@ -27,7 +27,7 @@ E2E: start both the server and the client, then from the repo root run `npx cypr
 
 **Server (`server/server.js`)** is a single file that wires everything together:
 - The Stripe webhook `POST /webhook/stripe` is registered *before* `express.json()` because it needs the raw body. It changes `Reservation` payment/status by `stripePaymentIntentId`, and returns 503 if `STRIPE_WEBHOOK_SECRET` isn't set. Keep it above the JSON middleware.
-- Route mount points don't always match the README. The real prefixes are `/api` (auth and tickets are mounted at the bare `/api`), `/api/user` (singular, from `routes/users.js`), `/api/admin`, `/api/admin/statistics` and `/api/statistics` (both use `routes/statistics.js`), `/api/lots` (main lot CRUD), `/api/lot` (`routes/lot.js`, a small separate router), `/api/permit-types`, `/api/permits`, `/api/reservations`, `/api/cars`, `/api/contact`, `/api/event-parking` and `/api/chatbot`. Check `server.js` before trusting endpoint paths in the README.
+- The route prefixes are `/api` (auth and tickets are mounted at the bare `/api`), `/api/user` (singular, from `routes/users.js`), `/api/admin`, `/api/admin/statistics` and `/api/statistics` (both use `routes/statistics.js`), `/api/lots` (main lot CRUD), `/api/lot` (`routes/lot.js`, a small separate router), `/api/permit-types`, `/api/permits`, `/api/reservations`, `/api/cars`, `/api/contact`, `/api/event-parking` and `/api/chatbot`.
 - On startup, and again every 24h via `setInterval`, it runs `updateExpiredPermits` and `updateExpiredReservations` from `utils/`. If the port is busy it tries up to 5 ports in sequence.
 - In production (`NODE_ENV=production`) it also serves `client/dist` and falls back to `index.html`.
 - `config/db.js` connects with retry logic and seeds a default admin (`admin@stonybrook.edu` / `admin123`) and, when the lots collection is empty, the official SBU lots from `data/sbuParkingLots.json`. Run `npm run sync:lots` to apply that file to an existing database (upserts by `lotId`).
@@ -47,7 +47,7 @@ E2E: start both the server and the client, then from the repo root run `npx cypr
 
 ## Deployment
 
-The project runs locally only for now, with no active deployment config. Older Heroku docs remain (`HEROKU_*.md`, root `heroku-postbuild` script). The server's CORS allowlist is hard-coded in `server.js` (localhost:3000/5173, `CLIENT_URL`, and the Heroku URL), so update it when you add a new frontend origin.
+The project runs locally only for now, with no active deployment config. Older Heroku docs remain (`HEROKU_*.md`, root `heroku-postbuild` script). The server's CORS allowlist is hard-coded in `server.js` (localhost:3000/5173, 127.0.0.1:5173 and `CLIENT_URL`), so update it when you add a new frontend origin.
 
 ## Conventions
 

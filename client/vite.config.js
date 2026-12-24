@@ -1,5 +1,9 @@
+import dns from 'node:dns'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+
+// Serve localhost over IPv4. Otherwise Node may pick IPv6 only, which Cypress can't reach
+dns.setDefaultResultOrder('ipv4first')
 
 export default defineConfig({
   plugins: [react()],

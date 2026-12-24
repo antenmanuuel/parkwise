@@ -95,7 +95,7 @@ router.put('/approve-user/:userId', verifyToken, isAdmin, async (req, res) => {
         // Send account approval email notification
         try {
             const emailService = require('../services/emailService');
-            const baseUrl = process.env.PROD_CLIENT_URL || process.env.CLIENT_URL || 'http://localhost:5173';
+            const baseUrl = process.env.CLIENT_BASE_URL || 'http://localhost:5173';
             const userName = `${updatedUser.firstName} ${updatedUser.lastName}`;
 
             await emailService.sendAccountApprovalEmail(

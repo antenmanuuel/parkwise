@@ -20,8 +20,8 @@ require('dotenv').config();
 let transporter;
 let emailConfigured = false;
 
-// Define the production URL as specified
-const PRODUCTION_URL = 'https://p4sbu-parking-app-8897a44819c2.herokuapp.com';
+// Links in emails point here when a caller doesn't pass its own URL
+const DEFAULT_CLIENT_URL = process.env.CLIENT_BASE_URL || 'http://localhost:5173';
 
 /**
  * EMAIL SERVICE INITIALIZATION
@@ -110,7 +110,7 @@ const emailService = {
             // Sanitize the base URL to prevent URL construction issues
             const cleanBaseUrl = baseUrl ?
                 (baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl) :
-                (process.env.PROD_CLIENT_URL || PRODUCTION_URL || 'http://localhost:5173');
+                DEFAULT_CLIENT_URL;
 
             // Construct the complete reset URL for the user to click
             const resetUrl = `${cleanBaseUrl}/reset-password/${token}`;
@@ -180,7 +180,7 @@ const emailService = {
             // Validate baseUrl to prevent errors
             if (typeof baseUrl !== 'string') {
                 console.warn('Invalid baseUrl provided to sendReservationConfirmation:', baseUrl);
-                baseUrl = process.env.PROD_CLIENT_URL || PRODUCTION_URL || 'http://localhost:5173';
+                baseUrl = DEFAULT_CLIENT_URL;
             }
 
             // Format dates for user-friendly display
@@ -349,7 +349,7 @@ const emailService = {
             // Create URL for viewing/paying the citation
             const cleanBaseUrl = baseUrl ?
                 (baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl) :
-                (process.env.PROD_CLIENT_URL || PRODUCTION_URL || 'http://localhost:5173');
+                DEFAULT_CLIENT_URL;
             const citationUrl = `${cleanBaseUrl}/past-citations`;
 
             // Set subject based on whether this is a payment confirmation or citation notice
@@ -683,7 +683,7 @@ const emailService = {
         try {
             // Ensure baseUrl is a string
             if (typeof baseUrl !== 'string') {
-                baseUrl = process.env.PROD_CLIENT_URL || PRODUCTION_URL || 'http://localhost:5173';
+                baseUrl = DEFAULT_CLIENT_URL;
             }
 
             // Create login URL
@@ -762,7 +762,7 @@ const emailService = {
         try {
             // Ensure baseUrl is a string
             if (typeof baseUrl !== 'string') {
-                baseUrl = process.env.PROD_CLIENT_URL || PRODUCTION_URL || 'http://localhost:5173';
+                baseUrl = DEFAULT_CLIENT_URL;
             }
 
             // Create dashboard URL

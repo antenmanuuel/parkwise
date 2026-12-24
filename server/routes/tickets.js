@@ -229,6 +229,10 @@ router.post('/user/tickets/:ticketId/pay', verifyToken, async (req, res) => {
                 paymentIntent = await stripe.paymentIntents.create(paymentOptions);
                 console.log('Payment intent created:', paymentIntent.id);
 
+                if (paymentIntent.status !== 'succeeded') {
+                    return res.status(400).json({ message: 'Payment was not completed. Please try another card.' });
+                }
+
                 // Store payment info with the ticket
                 ticket.stripePaymentIntentId = paymentIntent.id;
                 ticket.paymentMethod = 'credit-card';

@@ -102,7 +102,7 @@ router.post('/register', async (req, res) => {
 
         // Send registration confirmation email
         try {
-            const baseUrl = process.env.PROD_CLIENT_URL || process.env.CLIENT_URL || 'http://localhost:5173';
+            const baseUrl = process.env.CLIENT_BASE_URL || 'http://localhost:5173';
             const userName = `${firstName} ${lastName}`;
             await emailService.sendAccountRegistrationEmail(
                 email,
@@ -267,7 +267,7 @@ router.post('/forgot-password', async (req, res) => {
         console.log('User saved with reset token');
 
         // Send the reset email
-        const baseUrl = process.env.PROD_CLIENT_URL || process.env.CLIENT_URL || 'http://localhost:5173';
+        const baseUrl = process.env.CLIENT_BASE_URL || 'http://localhost:5173';
         console.log('Using client base URL from env:', baseUrl);
 
         const emailResult = await emailService.sendPasswordResetEmail(email, token, baseUrl);
