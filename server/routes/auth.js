@@ -38,12 +38,17 @@ const { verifyToken } = require('../middleware/auth');
  * @body {string} email - User's email address (used for login)
  * @body {string} password - User's password (will be hashed)
  * @body {string} sbuId - SBU ID number (required for students/faculty, ignored for visitors)
- * @body {string} userType - Type of user (student, faculty, visitor, admin)
- * @returns {Object} - Registration status, user data, and authentication token
+ * @body {string} userType - Type of user (student, faculty, visitor)
+ * @returns {Object} - Registration status and user data
  */
 router.post('/register', async (req, res) => {
     try {
         const { firstName, lastName, email, password, sbuId, userType } = req.body;
+
+        // Only an existing admin can make someone an admin, so never accept it here
+        if (!['student', 'faculty', 'visitor'].includes(userType)) {
+            return res.status(400).json({ message: 'Please choose a valid account type' });
+        }
 
         // Check if user already exists
         const existingUser = await User.findOne({ email });
@@ -116,25 +121,14 @@ router.post('/register', async (req, res) => {
             // Continue even if email sending fails
         }
 
-        // Create JWT token
-        const token = jwt.sign(
-            {
-                userId: newUser._id,
-                email: newUser.email,
-                userType: newUser.userType
-            },
-            process.env.JWT_SECRET,
-            { expiresIn: '24h' }
-        );
-
-        // Return success with token and user info (excluding password)
+        // No token here: the account can't sign in until an admin approves it
+        // Return the new user (excluding password)
         const userWithoutPassword = { ...newUser.toObject() };
         delete userWithoutPassword.password;
 
         res.status(201).json({
             message: 'Registration successful! Your account is pending approval.',
             userId: newUser._id,
-            token,
             user: userWithoutPassword
         });
     } catch (error) {

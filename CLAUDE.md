@@ -47,7 +47,7 @@ E2E: start both the server and the client, then from the repo root run `npx cypr
 
 ## Deployment
 
-The project runs locally only for now, with no active deployment config. Older Heroku docs remain (`HEROKU_*.md`, root `heroku-postbuild` script). The server's CORS allowlist is hard-coded in `server.js` (localhost:3000/5173, 127.0.0.1:5173 and `CLIENT_URL`), so update it when you add a new frontend origin.
+The project runs locally or on Vercel (`vercel.json`, `VERCEL_DEPLOYMENT.md`). On Vercel, `api/index.js` exports the Express app as one function: `server.js` checks `process.env.VERCEL` and then connects per instance with `connectOnce`, skips `listen` and `setInterval`, uses campus time, and runs the expiry check from a daily cron at `/api/cron/expire`. Write files only to the temp folder there. `ADMIN_PASSWORD` is required online, because `admin123` is only used locally. Older Heroku docs remain (`HEROKU_*.md`, root `heroku-postbuild` script). The server's CORS allowlist is hard-coded in `server.js` (localhost:3000/5173, 127.0.0.1:5173, `CLIENT_URL` and the site's own Vercel addresses), so update it when you add a new frontend origin.
 
 ## Conventions
 

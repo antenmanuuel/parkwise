@@ -2,7 +2,7 @@
 
 ParkWise is a web app for parking at Stony Brook University. Students, faculty and visitors can find a lot near their building, reserve and pay for a space, and manage permits and citations. Admins manage lots, users, permits and revenue.
 
-It runs locally only. There is no live deployment.
+You can run it locally or [deploy it to Vercel](VERCEL_DEPLOYMENT.md).
 
 **CSE 416, Professor Abid Malik. Team SBU11:** Tahir Tuzun, Srinesh Ramesh, Andrew Moscheni, Anten Manuuel
 
@@ -305,7 +305,7 @@ parkwise/
 └── docs/screenshots/       # Images used in this README
 ```
 
-The `HEROKU_*.md` files describe an old deployment and aren't needed. For more on the chatbot, see [CHATBOT_FEATURE.md](CHATBOT_FEATURE.md) and [CLAUDE_SETUP.md](CLAUDE_SETUP.md).
+To put the app online, follow [VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md). The `HEROKU_*.md` files describe an old deployment and aren't needed. For more on the chatbot, see [CHATBOT_FEATURE.md](CHATBOT_FEATURE.md) and [CLAUDE_SETUP.md](CLAUDE_SETUP.md).
 
 ## Testing
 

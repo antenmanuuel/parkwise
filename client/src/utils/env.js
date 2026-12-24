@@ -27,7 +27,8 @@ const getEnv = (key, defaultValue = '') => {
 // Using direct access to Vite environment variables to ensure we have the token
 export const MAPBOX_TOKEN = import.meta.env.VITE_REACT_APP_MAPBOX_TOKEN || '';
 // change made 4/6/2025 for API_URL 
-export const API_URL = import.meta.env.VITE_REACT_APP_API_URL || 'http://localhost:8080/api';
+// A production build calls the API on its own domain
+export const API_URL = import.meta.env.VITE_REACT_APP_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:8080/api');
 
 // Log token for debugging (truncated for security)
 if (MAPBOX_TOKEN) {

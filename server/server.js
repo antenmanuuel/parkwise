@@ -17,6 +17,16 @@
 // Load environment variables from .env file to make them accessible via process.env
 require('dotenv').config();
 
+const onVercel = Boolean(process.env.VERCEL);
+if (onVercel) {
+    // Vercel runs on UTC, but permit hours and weekend prices follow campus time
+    process.env.TZ = 'America/New_York';
+    // Links in emails point to the live site
+    if (!process.env.CLIENT_BASE_URL && process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+        process.env.CLIENT_BASE_URL = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+    }
+}
+
 // Add detailed error handling for module loading using a try-catch block to gracefully
 // handle any errors during initialization and prevent server crashes
 try {
@@ -26,7 +36,7 @@ try {
     // CORS: middleware to enable API access from different domains
     const cors = require('cors');
     // Database connection utility
-    const { connectDB } = require('./config/db');
+    const { connectDB, connectOnce } = require('./config/db');
     const mongoose = require('mongoose');
 
     //  ROUTE IMPORTS 
@@ -50,6 +60,7 @@ try {
     //  UTILITY IMPORTS 
     // Path: For file path operations, used for serving static files
     const path = require('path');
+    const rejectOperators = require('./middleware/rejectOperators');
 
     // Import utilities for background maintenance tasks
     // Used to automatically expire permits and reservations when they reach end date
@@ -100,6 +111,12 @@ try {
                 'http://localhost:5173',  // Vite development server
                 'http://127.0.0.1:5173',  // The address Vite prints when it starts
                 process.env.CLIENT_URL,   // Dynamic client URL from environment variable
+                // This site's own addresses on Vercel
+                ...[
+                    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+                    process.env.VERCEL_BRANCH_URL,
+                    process.env.VERCEL_URL
+                ].filter(Boolean).map((host) => `https://${host}`),
             ].filter(Boolean); // Remove null/undefined values
 
             // Allow requests with no origin (like mobile apps or curl requests)
@@ -122,6 +139,22 @@ try {
     //  MIDDLEWARE SETUP 
     // Apply CORS middleware to all routes
     app.use(cors(corsOptions));
+
+    if (onVercel) {
+        // Vercel's proxy passes on the visitor's IP address
+        app.set('trust proxy', 1);
+
+        // Each request waits for the database, because an instance can start at any time
+        app.use(async (req, res, next) => {
+            try {
+                await connectOnce();
+                next();
+            } catch (error) {
+                console.error('MongoDB connection error:', error.message);
+                res.status(503).json({ message: 'The database is unavailable. Please try again.' });
+            }
+        });
+    }
 
     //  STRIPE WEBHOOK HANDLING 
     // This specific stripe code block references stripe api docs examples (https://docs.stripe.com/webhooks?lang=node)
@@ -212,6 +245,7 @@ try {
     //  JSON PARSING MIDDLEWARE 
     // Must be after the Stripe webhook handler which needs the raw body
     app.use(express.json());
+    app.use(rejectOperators);
 
     //  REQUEST LOGGING MIDDLEWARE 
     // Log all incoming requests for debugging and monitoring
@@ -222,7 +256,10 @@ try {
 
     //  DATABASE CONNECTION 
     // Connect to MongoDB using the configuration in config/db.js
-    connectDB();
+    // On Vercel, the middleware above does this instead
+    if (!onVercel) {
+        connectDB();
+    }
 
     //  API ROUTES REGISTRATION 
     // Register all route handlers with their respective URL prefixes
@@ -242,6 +279,18 @@ try {
     app.use('/api/event-parking', eventParkingRoutes); // Special event parking requests
     app.use('/api/chatbot', chatbotRoutes);         // Chatbot API endpoints
 
+    //  DAILY MAINTENANCE ON VERCEL 
+    // Vercel calls this once a day (see vercel.json) and sends CRON_SECRET
+    app.get('/api/cron/expire', async (req, res) => {
+        const secret = process.env.CRON_SECRET;
+        if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
+            return res.status(401).json({ message: 'Unauthorized' });
+        }
+        const permits = await updateExpiredPermits();
+        const reservations = await updateExpiredReservations();
+        res.json({ permits, reservations });
+    });
+
     //  HEALTH CHECK ENDPOINT 
     // Simple endpoint to verify the server is running
     // Used by monitoring systems and load balancers
@@ -251,7 +300,7 @@ try {
 
     //  PRODUCTION CONFIGURATION 
     // Serve static files from React app in production environment
-    if (process.env.NODE_ENV === 'production') {
+    if (process.env.NODE_ENV === 'production' && !onVercel) {
         console.log(`Serving static files from: ${path.join(__dirname, '../client/dist')}`);
 
         // Serve static files (JS, CSS, images) from the React build folder
@@ -381,7 +430,12 @@ try {
 
     //  START SERVER 
     // Initialize the server with the configured port
-    startServer(PORT);
+    // Vercel handles the listening itself and only needs the app
+    if (onVercel) {
+        module.exports = app;
+    } else {
+        startServer(PORT);
+    }
 
 } catch (error) {
     console.error('Fatal error during server initialization:', error);

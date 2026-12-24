@@ -30,12 +30,21 @@ const createDefaultAdmin = async () => {
         const adminExists = await User.findOne({ userType: 'admin' });
 
         if (!adminExists) {
+            // admin123 is public in this repo, so an online site must set its own password
+            const online = process.env.VERCEL || process.env.NODE_ENV === 'production';
+            const password = process.env.ADMIN_PASSWORD || (online ? null : 'admin123');
+            const email = (process.env.ADMIN_EMAIL || 'admin@stonybrook.edu').toLowerCase();
+            if (!password) {
+                console.error('No admin account created: set ADMIN_PASSWORD first');
+                return;
+            }
+
             // Create default admin user
             const adminUser = new User({
                 firstName: 'Admin',
                 lastName: 'User',
-                email: 'admin@stonybrook.edu',
-                password: 'admin123', // Will be hashed by the pre-save hook
+                email,
+                password, // Will be hashed by the pre-save hook
                 sbuId: '999999999', // Special admin ID
                 phone: '',
                 userType: 'admin',
@@ -44,8 +53,7 @@ const createDefaultAdmin = async () => {
 
             await adminUser.save();
             console.log('Default admin user created successfully');
-            console.log('Email: admin@stonybrook.edu');
-            console.log('Password: admin123');
+            console.log('Email:', email);
         }
     } catch (error) {
         console.error('Error creating default admin user:', error);
@@ -152,4 +160,31 @@ process.on('SIGINT', async () => {
     process.exit(0);
 });
 
-module.exports = { connectDB };
+// Shared by every request that this Vercel instance handles
+let connection = null;
+
+/**
+ * Connects once per Vercel instance. Unlike connectDB, a failure doesn't stop
+ * the process: the request fails and the next one tries again.
+ * 
+ * @returns {Promise<void>}
+ */
+const connectOnce = () => {
+    if (!connection) {
+        connection = (async () => {
+            await mongoose.connect(process.env.MONGODB_URI, {
+                maxPoolSize: 5,
+                serverSelectionTimeoutMS: 8000
+            });
+            require('@vercel/functions').attachDatabasePool(mongoose.connection.getClient());
+            await createDefaultAdmin();
+            await createDefaultLots();
+        })().catch((error) => {
+            connection = null;
+            throw error;
+        });
+    }
+    return connection;
+};
+
+module.exports = { connectDB, connectOnce };

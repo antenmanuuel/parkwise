@@ -20,7 +20,8 @@ const path = require('path');
 const fsExtra = require('fs-extra');
 
 // Ensure reports directory exists
-const reportsDir = path.join(__dirname, '../reports');
+// The temp folder is the only place Vercel lets the server write files
+const reportsDir = path.join(require('os').tmpdir(), 'parkwise-reports');
 fsExtra.ensureDirSync(reportsDir);
 
 /**

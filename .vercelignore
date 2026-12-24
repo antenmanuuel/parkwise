@@ -1,0 +1,14 @@
+.env
+.env.*
+**/.env
+**/node_modules
+**/coverage
+client/dist
+cypress
+docs
+server/tests
+server/reports
+concurrency-test-results-*.json
+# The root package only holds Cypress, which the site does not need
+/package.json
+/package-lock.json

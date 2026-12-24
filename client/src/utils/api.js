@@ -11,11 +11,14 @@ import { API_URL } from './env';
 // Define potential server URLs to try (in order of preference)
 const SERVER_URLS = [
     API_URL,                      // Primary URL from environment
-    'http://localhost:8080/api',  // Primary port
-    'http://localhost:3000/api',  // Fallback port 1
-    'http://localhost:5000/api',  // Fallback port 2 (default Express port)
-    'http://127.0.0.1:8080/api',  // Try with IP instead of localhost
-    'http://127.0.0.1:3000/api'   // Another IP-based fallback
+    // Local servers to try during development only
+    ...(import.meta.env.DEV ? [
+        'http://localhost:8080/api',  // Primary port
+        'http://localhost:3000/api',  // Fallback port 1
+        'http://localhost:5000/api',  // Fallback port 2 (default Express port)
+        'http://127.0.0.1:8080/api',  // Try with IP instead of localhost
+        'http://127.0.0.1:3000/api'   // Another IP-based fallback
+    ] : [])
 ];
 
 // Initialize API with first URL

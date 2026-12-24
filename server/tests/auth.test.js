@@ -58,7 +58,6 @@ describe('Auth Routes', () => {
             }));
             mockSave.mockResolvedValueOnce();
             UserActivity.logActivity.mockResolvedValueOnce();
-            jwt.sign.mockReturnValueOnce('mock-token');
 
             // Test request
             const res = await request(app)
@@ -74,12 +73,29 @@ describe('Auth Routes', () => {
 
             // Assertions
             expect(res.status).toBe(201);
-            expect(res.body).toHaveProperty('token', 'mock-token');
+            // No sign-in until an admin approves the account
+            expect(res.body).not.toHaveProperty('token');
             expect(res.body).toHaveProperty('message', 'Registration successful! Your account is pending approval.');
             expect(User.findOne).toHaveBeenCalledTimes(2);
             expect(mockSave).toHaveBeenCalledTimes(1);
             expect(UserActivity.logActivity).toHaveBeenCalledTimes(1);
-            expect(jwt.sign).toHaveBeenCalledTimes(1);
+            expect(jwt.sign).not.toHaveBeenCalled();
+        });
+
+        it.each(['admin', undefined, { $ne: null }])('should not let someone sign up as %p', async (userType) => {
+            const res = await request(app)
+                .post('/api/register')
+                .send({
+                    firstName: 'John',
+                    lastName: 'Doe',
+                    email: 'john@example.com',
+                    password: 'password123',
+                    sbuId: '123456789',
+                    userType
+                });
+
+            expect(res.status).toBe(400);
+            expect(User.findOne).not.toHaveBeenCalled();
         });
 
         it('should return 400 if user with email already exists', async () => {
