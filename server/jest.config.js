@@ -18,5 +18,6 @@ module.exports = {
     coverageReporters: ['text', 'lcov', 'clover'],
     clearMocks: true,
     restoreMocks: true,
-    resetModules: true,
+    // Resetting modules mid-file breaks Mongoose array updates, so saved pushes are lost
+    resetModules: false,
 }; 

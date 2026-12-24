@@ -662,7 +662,7 @@ router.post('/chat', verifyToken, async (req, res) => {
         if (geminiService.isAvailable()) {
           try {
             // Get some basic parking data for context
-            const basicLots = await Lot.find({ status: 'active' }).limit(5).select('name availableSpaces totalSpaces');
+            const basicLots = await Lot.find({ status: 'Active' }).limit(5).select('name availableSpaces totalSpaces');
             context.parkingData.availableLots = basicLots;
 
             response = await geminiService.generateResponse(message, context);
@@ -754,7 +754,7 @@ router.get('/stats', verifyToken, async (req, res) => {
       }),
       Lot.countDocuments({
         availableSpaces: { $gt: 0 },
-        status: 'active'
+        status: 'Active'
       })
     ]);
 

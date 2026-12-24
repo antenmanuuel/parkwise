@@ -501,11 +501,6 @@ export const sbuLocations = [
         coordinates: [-73.12293886279346, 40.91081635161637],
     },
     {
-        name: "Nobel Quad",
-        description: "Residential complex for upperclassmen with apartment-style living",
-        coordinates: [-73.12904660250004, 40.912485397841294],
-    },
-    {
         name: "Stony Brook University Hospital",
         description: "Main hospital of Stony Brook Medicine",
         coordinates: [-73.115282, 40.909405],

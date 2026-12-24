@@ -14,7 +14,7 @@ Server (`cd server`):
 - `npm run dev`: nodemon. `npm start`: plain node. Requires `server/.env` with at least `JWT_SECRET` (the process exits without it) and `MONGODB_URI`.
 - `npm test`: Jest with `--detectOpenHandles`. Coverage is always on (`jest.config.js`).
 - Run a single file with `npx jest tests/lots.test.js`, or a single test with `npx jest tests/lots.test.js -t "test name"`.
-- `npm run test:concurrency` (or `node server/tests/concurrencyTest.js -u 20 -c 5` from the root) runs a real-DB race test that has many users reserving a limited lot. It writes `concurrency-test-results-*.json` files.
+- `npm run test:concurrency` (or `node server/tests/concurrencyTest.js -u 20 -c 5` from the root) runs a race test that has many users booking a limited lot through the API. Start the server first, with the same `.env`. It refuses to run against a non-local `MONGODB_URI`. It writes `concurrency-test-results-*.json` files.
 - `npm run test:gemini`, `npm run test:parking`, `npm run list:buildings`: manual scripts in `server/scripts/`.
 
 Client (`cd client`):
@@ -26,7 +26,7 @@ E2E: start both the server and the client, then from the repo root run `npx cypr
 ## Architecture
 
 **Server (`server/server.js`)** is a single file that wires everything together:
-- The Stripe webhook `POST /webhook/stripe` is registered *before* `express.json()` because it needs the raw body. It changes `Reservation` payment/status by `stripePaymentIntentId`. Keep it above the JSON middleware.
+- The Stripe webhook `POST /webhook/stripe` is registered *before* `express.json()` because it needs the raw body. It changes `Reservation` payment/status by `stripePaymentIntentId`, and returns 503 if `STRIPE_WEBHOOK_SECRET` isn't set. Keep it above the JSON middleware.
 - Route mount points don't always match the README. The real prefixes are `/api` (auth and tickets are mounted at the bare `/api`), `/api/user` (singular, from `routes/users.js`), `/api/admin`, `/api/admin/statistics` and `/api/statistics` (both use `routes/statistics.js`), `/api/lots` (main lot CRUD), `/api/lot` (`routes/lot.js`, a small separate router), `/api/permit-types`, `/api/permits`, `/api/reservations`, `/api/cars`, `/api/contact`, `/api/event-parking` and `/api/chatbot`. Check `server.js` before trusting endpoint paths in the README.
 - On startup, and again every 24h via `setInterval`, it runs `updateExpiredPermits` and `updateExpiredReservations` from `utils/`. If the port is busy it tries up to 5 ports in sequence.
 - In production (`NODE_ENV=production`) it also serves `client/dist` and falls back to `index.html`.
@@ -35,7 +35,7 @@ E2E: start both the server and the client, then from the repo root run `npx cypr
 
 **Auth** is a JWT bearer token signed with `{ userId, email, userType, ... }`. `middleware/auth.js` exports `verifyToken` (sets `req.user`), `isAdmin`, and `verifyAdmin = [verifyToken, isAdmin]`. Roles (`models/users.js`) are `student | faculty | admin | visitor`, and accounts also have an approval/status state (`pending | active | inactive`) that admins manage. Faculty-only features include event parking requests.
 
-**Domain logic lives in the route handlers.** There's no controller or service layer, except `services/` for email (Nodemailer), Gemini chatbot (`geminiService.js`, with a rule-based fallback when there's no `GEMINI_API_KEY`) and building lookup. Lot capacity is tracked with `Lot.availableSpaces`, which reservation create/cancel/expire paths change. Any new path that frees or takes a spot has to keep that counter in sync, and the concurrency test checks it.
+**Domain logic lives in the route handlers.** There's no controller or service layer, except `services/` for email (Nodemailer), Gemini chatbot (`geminiService.js`, with a rule-based fallback when there's no `GEMINI_API_KEY`) and building lookup. Lot capacity is tracked with `Lot.availableSpaces`, which reservation create/cancel/expire paths change. Use `claimSpace` and `releaseSpace` from `utils/lotCapacity.js` in any new path that takes or frees a spot: they are atomic, so simultaneous bookings can't overbook a lot. Hourly prices come from `utils/pricing.js`, which `client/src/utils/pricing.js` mirrors. Keep the two in sync, because the server refuses a paid booking that arrives without a card.
 
 **Client:**
 - `src/utils/api.js` is the single API layer: one axios instance plus exported service objects (`AuthService`, `LotService`, `ReservationService`, `PermitService`, `AdminService`, etc.). A request interceptor attaches `Authorization: Bearer <token>` from localStorage. On a network error, a response interceptor cycles through fallback base URLs (8080/3000/5000). Add new endpoints there rather than calling axios from components.
@@ -43,7 +43,7 @@ E2E: start both the server and the client, then from the repo root run `npx cypr
 - Pages are in `src/pages/` with `admin/` and `faculty/` subfolders. Maps use Mapbox (`react-map-gl`) with campus data in `utils/sbuLocations.js` and `utils/pathFinding.js`. Payments use Stripe Elements (`StripeProvider`, `PaymentPage`).
 - Env access goes through `src/utils/env.js`.
 
-**Tests (`server/tests/*.test.js`)** don't use a real database. Each file builds a minimal Express app, `jest.mock`s the Mongoose models and `../middleware/auth` (injecting a fake `req.user`), and then mounts the router under test. Follow the same pattern for new route tests. Coverage excludes `routes/lot.js` and `routes/statistics.js`.
+**Tests (`server/tests/*.test.js`)** don't use a real database. Each file builds a minimal Express app, `jest.mock`s the Mongoose models and `../middleware/auth` (injecting a fake `req.user`), and then mounts the router under test. Follow the same pattern for new route tests. The exceptions are `bookingFlow.test.js` and `chatbot.test.js`, which use an in-memory MongoDB. Coverage excludes `routes/lot.js` and `routes/statistics.js`.
 
 ## Deployment
 

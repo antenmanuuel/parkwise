@@ -274,7 +274,7 @@ const Navbar = ({ darkMode, setDarkMode, isAuthenticated, user, logout }) => {
                 P
               </div>
               <span className={`${darkMode ? 'text-white' : 'text-gray-900'} tracking-tight`}>
-                P4<span className="text-sbu">SBU</span>
+                Park<span className="text-sbu">Wise</span>
               </span>
             </button>
           </div>

@@ -1,117 +1,61 @@
 describe('User Registration', () => {
-    // Load the users fixture before each test
     beforeEach(() => {
         cy.fixture('users').as('users');
     });
 
-    it('should register a new user and be approved by admin', function () {
-        // Generate a unique email with timestamp to avoid conflicts
-        const timestamp = new Date().getTime();
-        const uniqueEmail = `testuser_${timestamp}@example.com`;
+    const fillForm = (user) => {
+        cy.visit('/register');
+        Object.entries(user).forEach(([field, value]) => cy.get(`#register-${field}`).type(value));
+    };
 
-        // Create fresh user data with unique values
-        const freshUser = {
-            firstName: "Test",
-            lastName: `User_${timestamp}`,
-            email: uniqueEmail,
-            password: "password123",
-            sbuId: `${Math.floor(10000000 + Math.random() * 90000000)}`, // 8-digit random number
-            userType: "student"
+    it('should register a new user and be approved by admin', function () {
+        // Unique values, so the test can run more than once
+        const timestamp = Date.now();
+        const user = {
+            firstName: 'Test',
+            lastName: `User${timestamp}`,
+            email: `testuser_${timestamp}@example.com`,
+            sbuId: String(timestamp).slice(-9),
+            password: 'password123',
+            confirmPassword: 'password123'
         };
 
-        // Visit registration page
-        cy.visit('/register');
+        fillForm(user);
+        cy.get('form').contains('button', 'Create account').click();
+        cy.contains('Account created').should('be.visible');
+        cy.location('pathname', { timeout: 10000 }).should('eq', '/login');
 
-        // Fill out registration form with the fresh user data
-        cy.get('#firstName').type(freshUser.firstName);
-        cy.get('#lastName').type(freshUser.lastName);
-        cy.get('#email').type(freshUser.email);
-        cy.get('#password').type(freshUser.password);
-        cy.get('#confirmPassword').type(freshUser.password);
-        cy.get('#sbuId').type(freshUser.sbuId);
-        cy.get('#userType').select(freshUser.userType);
+        cy.login(this.users.admin.email, this.users.admin.password);
+        cy.location('pathname', { timeout: 10000 }).should('eq', '/admin-dashboard');
+        cy.contains('tr', user.email, { timeout: 10000 }).contains('button', 'Approve').click();
+        cy.contains('tr', user.email).should('not.exist');
 
-        // Submit registration form
-        cy.get('button[id="create account"]').click();
+        cy.get('#profile-button').click();
+        cy.get('#profile-dropdown').contains('Sign out').click();
+        cy.get('#profile-button').should('not.exist');
 
-        // Wait for registration to complete and redirect
-        cy.wait(2000);
-
-        // Check redirect to login page
-        cy.url().should('include', '/login');
-
-        // Verify success message is displayed
-        cy.contains('Registration successful').should('be.visible');
-
-        // Now login as admin to approve the new user
-        const admin = this.users.admin;
-
-        // Login as admin
-        cy.visit('/login');
-        cy.get('#email-address').clear().type(admin.email);
-        cy.get('#password').clear().type(admin.password, { log: false });
-        cy.get('button[id="login button"]').click();
-
-        // Wait for admin dashboard to load
-        cy.wait(2000);
-        cy.url({ timeout: 10000 }).should('include', '/admin-dashboard');
-
-        // Pending Approvals section should be visible on the admin dashboard
-        cy.contains('Pending Approvals', { timeout: 10000 }).should('be.visible');
-
-        // Find the row with the newly registered user by email and approve
-        cy.contains(freshUser.email)
-            .closest('tr')
-            .within(() => {
-                cy.contains('Approve').click();
-            });
-
-        // Verify approval success message
-        cy.contains('User approved successfully').should('be.visible');
-
-        // Logout from admin account through the profile dropdown in navbar
-        // First click on profile button in the navbar (user avatar/button)
-        cy.get('button[id="profile-button"]').click();
-
-        // Then click the "Sign out" option in the dropdown menu
-        cy.contains('Sign out').click();
-
-        // Verify redirect to login page
-        cy.url().should('include', '/login');
+        cy.login(user.email, user.password);
+        cy.location('pathname', { timeout: 10000 }).should('eq', '/dashboard');
     });
 
-    it('should validate required fields during registration', function () {
-        // Visit registration page
+    it('should validate required fields during registration', () => {
         cy.visit('/register');
-
-        // Submit empty form
-        cy.get('button[id="create account"]').click();
-
-        // Check for validation errors
-        cy.contains('First name is required').should('be.visible');
-        cy.contains('Last name is required').should('be.visible');
-        cy.contains('Email is required').should('be.visible');
-        cy.contains('Password is required').should('be.visible');
-        cy.contains('SBU ID is required').should('be.visible');
+        cy.get('form').contains('button', 'Create account').click();
+        ['firstName', 'lastName', 'email', 'sbuId', 'password'].forEach((field) => {
+            cy.get(`#register-${field}-error`).should('be.visible');
+        });
     });
 
-    it('should validate password confirmation match', function () {
-        // Visit registration page
-        cy.visit('/register');
-
-        // Fill out form with mismatched passwords
-        cy.get('#firstName').type('Test');
-        cy.get('#lastName').type('User');
-        cy.get('#email').type('mismatch@example.com');
-        cy.get('#password').type('password123');
-        cy.get('#confirmPassword').type('password456');
-        cy.get('#sbuId').type('123456789');
-        cy.get('#userType').select('student');
-
-        // Submit form
-        cy.get('button[id="create account"]').click();
-
-        // Check for password mismatch error
-        cy.contains('Passwords do not match').should('be.visible');
+    it('should validate password confirmation match', () => {
+        fillForm({
+            firstName: 'Test',
+            lastName: 'User',
+            email: 'mismatch@example.com',
+            sbuId: '123456789',
+            password: 'password123',
+            confirmPassword: 'password456'
+        });
+        cy.get('form').contains('button', 'Create account').click();
+        cy.get('#register-confirmPassword-error').should('be.visible').and('contain', 'match');
     });
 });

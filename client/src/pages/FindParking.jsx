@@ -20,6 +20,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 // Import environment variables from our utility
 import { MAPBOX_TOKEN } from '../utils/env';
 import { calculatePathDistances } from '../utils/pathFinding';
+import { getReservationPrice, isPermitValid } from '../utils/pricing';
 // Import SBU locations data
 import { sbuLocations, searchSbuLocations } from '../utils/sbuLocations';
 import { lotCode } from '../utils/lots';
@@ -149,7 +150,8 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
             const isBefore7AM = startDateTime.getHours() < 7;  // Before 7am
 
             // If parking would be free due to time rules, don't initiate permit switching
-            if (isWeekend || isAfter4PM || isBefore7AM) {
+            const hasAnyPermit = existingPermits.some(isPermitValid);
+            if (isWeekend || (hasAnyPermit && (isAfter4PM || isBefore7AM))) {
                 console.log("Skipping permit switch check - parking is free due to time rules");
                 setIsSwitchingPermit(false);
                 return;
@@ -184,7 +186,7 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
         };
 
         checkForPermitSwitching();
-    }, [isAuthenticated, selectedLot, currentView, selectedPermitType, hasValidPermit, date, startTime]);
+    }, [isAuthenticated, selectedLot, currentView, selectedPermitType, hasValidPermit, existingPermits, date, startTime]);
 
     // Effect to restore reservation data from sessionStorage if present
     useEffect(() => {
@@ -968,8 +970,8 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
 
                     console.log(`Lot direct compatibility check: ${lotCompatibilityCheck} - Lot accepts: ${selectedLot.permitTypes?.join(', ')}`);
 
-                    // No match found - only exact matching is supported
-                    return isPermitTypeCompatible && isActive && isPaid && isNotExpired;
+                    // The server only accepts a permit the lot lists, so require that here too
+                    return isPermitTypeCompatible && lotCompatibilityCheck && isActive && isPaid && isNotExpired;
                 });
 
                 if (validPermit) {
@@ -1009,85 +1011,19 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                 await fetchUserPermits();
             }
 
-            // Calculate total price based on lot rate type and features
-            let totalPrice = 0;
-            let isFreeReservation = false;
-            let freeReason = '';
-
-            // Convert string times to Date objects for time-based pricing
-            const startDateTime = new Date(`${date}T${startTime}:00`);
-            const endDateTime = new Date(`${date}T${endTime}:00`);
-
-            // Check if it's a weekend (Saturday or Sunday)
-            const isWeekend = startDateTime.getDay() === 0 || startDateTime.getDay() === 6;
-
-            if (isWeekend) {
-                // Free parking on weekends for all lot types
-                isFreeReservation = true;
-                freeReason = 'Weekend parking is free';
-                totalPrice = 0;
-                console.log("Weekend parking - parking is free");
-            } else if (hasValidPermit && validPermitDetails) {
-                // User has a valid permit
-                console.log("User has valid permit - setting price to 0");
-                isFreeReservation = true;
-                freeReason = 'Valid permit';
-                totalPrice = 0;
-            } else if (selectedLot.rateType === 'Hourly') {
-                // For metered lots, check if it's after 7PM or before 7AM
-                const isAfter7PM = startDateTime.getHours() >= 19; // 7pm = 19 in 24-hour time
-                const isBefore7AM = startDateTime.getHours() < 7;  // Before 7am
-
-                if (isAfter7PM || isBefore7AM) {
-                    // Free parking before 7AM or after 7PM for metered lots
-                    isFreeReservation = true;
-                    freeReason = isAfter7PM ? 'After 7PM (Free)' : 'Before 7AM (Free)';
-                    totalPrice = 0;
-                    console.log(`Metered lot - ${isAfter7PM ? 'after 7PM' : 'before 7AM'} - parking is free`);
-                } else {
-                    // Calculate billable duration respecting the 7PM cutoff
-                    const sevenPM = new Date(`${date}T19:00:00`);
-                    let billableDurationHours;
-
-                    if (endDateTime > sevenPM) {
-                        // If ending after 7PM, only charge until 7PM
-                        billableDurationHours = (sevenPM - startDateTime) / (1000 * 60 * 60);
-                    } else {
-                        // If entirely before 7PM, charge the full duration
-                        billableDurationHours = (endDateTime - startDateTime) / (1000 * 60 * 60);
-                    }
-
-                    // Calculate price based on rate type and EV status
-                    totalPrice = selectedLot.isEV
-                        ? billableDurationHours * selectedLot.evChargingRate
-                        : billableDurationHours * selectedLot.hourlyRate;
-                }
-            } else if (selectedLot.rateType === 'Permit-based') {
-                // For permit-based lots, check if it's after 4PM (16:00) or before 7AM
-                const isAfter4PM = startDateTime.getHours() >= 16; // 4pm = 16 in 24-hour time
-                const isBefore7AM = startDateTime.getHours() < 7;  // Before 7am
-
-                if (isAfter4PM || isBefore7AM) {
-                    // If starting after 4PM or before 7AM, permit-based lots are free
-                    isFreeReservation = true;
-                    freeReason = isAfter4PM ? 'After 4PM (Free)' : 'Before 7AM (Free)';
-                    totalPrice = 0;
-                    console.log(`Permit-based lot - ${isAfter4PM ? 'after 4PM' : 'before 7AM'} - parking is free`);
-                } else {
-                    // Otherwise, use the semester rate
-                    totalPrice = selectedLot.semesterRate || 0;
-                }
-            } else {
-                // For other rate types, use the semester rate
-                totalPrice = selectedLot.semesterRate || 0;
-            }
+            const { price: totalPrice, freeReason } = getReservationPrice(
+                selectedLot,
+                `${date}T${startTime}:00`,
+                `${date}T${endTime}:00`,
+                { hasLotPermit: hasValidPermit && !!validPermitDetails, hasAnyPermit: existingPermits.some(isPermitValid) }
+            );
+            const isFreeReservation = totalPrice === 0;
 
             // Log the final price calculation
             console.log("Final price calculation:", {
                 hasValidPermit,
                 permitDetails: validPermitDetails ?
                     { permitType: validPermitDetails.permitType, permitNumber: validPermitDetails.permitNumber } : null,
-                isWeekend,
                 isFreeReservation,
                 freeReason,
                 totalPrice
@@ -1692,87 +1628,14 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                     </div>
                 );
 
-            case 'payment':
-                // Calculate price with time cutoffs for display
-                let displayPrice;
-
-                // Convert string times to Date objects
+            case 'payment': {
                 const startDateTime = new Date(`${date}T${startTime}:00`);
                 const endDateTime = new Date(`${date}T${endTime}:00`);
-
-                // Check if it's a weekend (Saturday or Sunday)
-                const isWeekend = startDateTime.getDay() === 0 || startDateTime.getDay() === 6;
-
-                if (isWeekend) {
-                    // Free parking on weekends for all lot types
-                    displayPrice = '$0.00';
-                } else if (selectedLot?.rateType === 'Hourly') {
-                    // Special handling for metered lots
-                    const isMeteredLot = selectedLot.features?.isMetered ||
-                        selectedLot.features?.includes('Metered Parking') ||
-                        selectedLot.name?.toLowerCase().includes('metered');
-
-                    // Get hours for calculation
-                    const startHour = startDateTime.getHours();
-                    const startMinute = startDateTime.getMinutes();
-                    const endHour = endDateTime.getHours();
-                    const endMinute = endDateTime.getMinutes();
-
-                    // Convert to decimal time for easier calculation
-                    const startTimeInDecimal = startHour + (startMinute / 60);
-                    const endTimeInDecimal = endHour + (endMinute / 60);
-
-                    // Early exit conditions for metered lots
-                    if (isMeteredLot && ((startHour >= 19 || startHour < 7) && (endHour < 7 || endHour >= 19))) {
-                        // If entirely outside 7am-7pm, metered lots are free
-                        displayPrice = '$0.00';
-                        console.log('Metered lot time is entirely during free hours (before 7AM or after 7PM)');
-                    } else if (isMeteredLot) {
-                        // Calculate billable hours (only between 7am and 7pm)
-                        // Clamp the billable period to 7AM-7PM (7.0 to 19.0 in decimal hours)
-                        const billableStart = Math.max(startTimeInDecimal, 7.0);
-                        const billableEnd = Math.min(endTimeInDecimal, 19.0);
-
-                        let billableDurationHours = 0;
-                        if (billableEnd > billableStart) {
-                            billableDurationHours = billableEnd - billableStart;
-                        }
-
-                        console.log(`Metered lot: ${billableDurationHours.toFixed(2)} billable hours (7am-7pm only) at $${selectedLot.hourlyRate}/hour`);
-
-                        // Calculate price based on rate type and EV status
-                        const calculatedPrice = selectedLot.isEV
-                            ? billableDurationHours * selectedLot.evChargingRate
-                            : billableDurationHours * selectedLot.hourlyRate;
-
-                        displayPrice = `$${calculatedPrice.toFixed(2)}`;
-
-                        // If price is 0, it's free - make that clear
-                        if (calculatedPrice === 0) {
-                            displayPrice = '$0.00';
-                        }
-                    } else {
-                        // Non-metered hourly lot, charge for full duration
-                        const durationHours = (endDateTime - startDateTime) / (1000 * 60 * 60);
-                        displayPrice = `$${(durationHours * selectedLot.hourlyRate).toFixed(2)}`;
-                    }
-                } else if (selectedLot?.rateType === 'Permit-based') {
-                    // For permit-based lots, check if it's after 4PM (16:00)
-                    const startHour = startDateTime.getHours();
-                    const isAfter4PM = startHour >= 16;  // After 4PM = 16 in 24-hour time
-                    const isBefore7AM = startHour < 7;  // Before 7AM
-
-                    if (isAfter4PM || isBefore7AM) {
-                        // If starting after 4PM or before 7AM, permit-based lots are free
-                        displayPrice = '$0.00';
-                    } else {
-                        // Otherwise, use the semester rate
-                        displayPrice = `$${selectedLot?.semesterRate || 0}`;
-                    }
-                } else {
-                    // For other rate types, use the semester rate
-                    displayPrice = `$${selectedLot?.semesterRate || 0}`;
-                }
+                // A permit for this lot is offered as a payment method, so show the price without it
+                const { price } = getReservationPrice(selectedLot, startDateTime, endDateTime, {
+                    hasAnyPermit: existingPermits.some(isPermitValid)
+                });
+                const displayPrice = `$${price.toFixed(2)}`;
 
                 return (
                     <div className="w-full">
@@ -1805,6 +1668,7 @@ const FindParking = ({ darkMode, isAuthenticated }) => {
                         />
                     </div>
                 );
+            }
 
             case 'confirmation': {
                 // Price and ID come from the server's saved reservation

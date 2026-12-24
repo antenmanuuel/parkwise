@@ -134,17 +134,18 @@ try {
      * This endpoint processes payment success and failure events and updates reservations accordingly
      */
     app.post('/webhook/stripe', express.raw({ type: 'application/json' }), async (req, res) => {
+        // Without the secret there is no way to tell a real Stripe event from a forged one
+        if (!webhookSecret) {
+            console.error('Stripe webhook rejected: STRIPE_WEBHOOK_SECRET is not set');
+            return res.status(503).send('Webhook secret is not configured');
+        }
+
         let event;
 
         try {
-            if (webhookSecret) {
-                // Verify the event with the webhook secret to ensure it's from Stripe
-                const signature = req.headers['stripe-signature'];
-                event = stripe.webhooks.constructEvent(req.body, signature, webhookSecret);
-            } else {
-                // If no webhook secret is defined, use the event as-is (not recommended for production)
-                event = req.body;
-            }
+            // Verify the event with the webhook secret to ensure it's from Stripe
+            const signature = req.headers['stripe-signature'];
+            event = stripe.webhooks.constructEvent(req.body, signature, webhookSecret);
         } catch (err) {
             // Handle webhook signature verification failure
             console.error(`Webhook signature verification failed: ${err.message}`);

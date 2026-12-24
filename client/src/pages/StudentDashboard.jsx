@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { FaMapMarkerAlt, FaClock, FaPlug, FaMoneyBillWave, FaTimes, FaInfoCircle, FaExclamationTriangle, FaArrowLeft, FaCreditCard, FaPlus, FaCheck, FaCar, FaTicketAlt, FaTrash, FaChargingStation, FaFileInvoiceDollar, FaFileDownload } from "react-icons/fa";
 import { AuthService, TicketService, ReservationService, PermitService, UserService, CarService, PaymentMethodService } from "../utils/api";
 import CarForm from "../components/CarForm";
 import { lotCode } from "../utils/lots";
+import { calculateExtensionPrice } from "../utils/pricing";
 import Modal from "../components/Modal";
 import StripeProvider from "../components/StripeProvider";
 import StripeCardElement from "../components/StripeCardElement";
@@ -916,7 +917,7 @@ const StudentDashboard = ({ darkMode }) => {
   };
 
   // Handle Extend Reservation submission
-  const handleExtendReservation = async () => {
+  const handleExtendReservation = async (extensionCost) => {
     try {
       // Show loading state
       setIsProcessingPayment(true);
@@ -926,7 +927,7 @@ const StudentDashboard = ({ darkMode }) => {
       const response = await ReservationService.extendReservation(
         selectedReservation.id,
         additionalHours,
-        null, // No payment method
+        extensionCost > 0 ? selectedPaymentMethod?.id : null,
         selectedReservation.isMetered // Pass the isMetered flag
       );
       console.log('Extension response:', response);
@@ -951,39 +952,10 @@ const StudentDashboard = ({ darkMode }) => {
         setShowExtendModal(false);
         setAdditionalHours(1);
 
-        // Check if it's a semester rate (free extension)
-        const isSemesterRate = response.data?.data?.extension?.isSemesterRate;
-
-        // Check if it's a metered lot
-        const isMetered = selectedReservation.isMetered;
-
-        // Check if the new end time is after 7PM
-        const newEndTime = new Date(new Date(selectedReservation.reservationEnd).getTime() + (additionalHours * 60 * 60 * 1000));
-        const isAfter7PM = newEndTime.getHours() >= 19; // 7PM = 19:00
-
-        // Check if current time is after 4PM (for permit holders)
-        const currentTime = new Date();
-        const isAfter4PM = currentTime.getHours() >= 16; // 4PM = 16:00
-
-        // Check if the user has a valid permit for free after 4PM
-        const hasFreeAfter4PMWithPermit = activePermits.length > 0 && isAfter4PM;
-
-        // Check if the server indicated this was a free after 4PM extension
-        const isFreeAfter4PMFromServer = response.data?.data?.extension?.isFreeAfter4PMWithPermit;
-
-        // Show different success message based on rate type, metered status, and time
-        let successMsg;
-        if (isSemesterRate) {
-          successMsg = `Your reservation has been extended by ${additionalHours} hour(s) at no additional cost.`;
-        } else if (isFreeAfter4PMFromServer || hasFreeAfter4PMWithPermit) {
-          successMsg = `Your reservation has been extended by ${additionalHours} hour(s) at no additional cost (free after 4PM with permit).`;
-        } else if (isMetered && !isAfter7PM) {
-          successMsg = `Your reservation has been extended by ${additionalHours} hour(s) with a $2.50 extension fee.`;
-        } else if (isMetered && isAfter7PM) {
-          successMsg = `Your reservation has been extended by ${additionalHours} hour(s) at no additional cost (after 7PM).`;
-        } else {
-          successMsg = `Your reservation has been extended by ${additionalHours} hour(s).`;
-        }
+        const charged = response.data?.data?.extension?.additionalPrice || 0;
+        const successMsg = `Your reservation has been extended by ${additionalHours} hour(s) ${charged > 0
+          ? `for ${formatCurrency(charged)}`
+          : 'at no additional cost'}.`;
 
         setSuccessMessage(successMsg);
         setShowSuccessMessage(true);
@@ -1542,9 +1514,9 @@ const StudentDashboard = ({ darkMode }) => {
       {/* Extend Reservation Modal */}
       {showExtendModal && selectedReservation && (() => {
         const lot = selectedReservation.lotId || {};
-        const isHourly = lot.rateType === 'Hourly';
-        const hourlyRate = Number(lot.hourlyRate || 0);
         const newEnd = new Date(new Date(selectedReservation.reservationEnd).getTime() + additionalHours * 60 * 60 * 1000);
+        const extensionCost = calculateExtensionPrice(lot, selectedReservation.reservationStart, selectedReservation.reservationEnd, newEnd);
+        const needsCard = extensionCost > 0 && !selectedPaymentMethod;
         return (
           <Modal
             title="Extend reservation"
@@ -1553,7 +1525,7 @@ const StudentDashboard = ({ darkMode }) => {
             footer={(
               <>
                 <button className={btn.secondary} onClick={closeAllModals} disabled={isProcessingPayment}>Cancel</button>
-                <button className={btn.primary} onClick={handleExtendReservation} disabled={isProcessingPayment}>
+                <button className={btn.primary} onClick={() => handleExtendReservation(extensionCost)} disabled={isProcessingPayment || needsCard}>
                   {isProcessingPayment ? 'Extending…' : `Extend ${additionalHours} hr`}
                 </button>
               </>
@@ -1593,11 +1565,29 @@ const StudentDashboard = ({ darkMode }) => {
             <div className="mt-4">
               {detailRows([
                 ['New end time', formatDateTime(newEnd)],
-                ['Extra cost', isHourly
-                  ? `${formatCurrency(additionalHours * hourlyRate)} (${additionalHours} hr × ${formatCurrency(hourlyRate)})`
-                  : 'None for permit lots'],
+                ['Extra cost', extensionCost > 0 ? formatCurrency(extensionCost) : 'Free'],
               ])}
             </div>
+
+            {extensionCost > 0 && savedPaymentMethods.length > 0 && (
+              <>
+                <label htmlFor="extend-card" className={`mt-4 mb-1.5 block text-sm font-medium ${t.heading}`}>Pay with</label>
+                <select
+                  id="extend-card"
+                  value={selectedPaymentMethod?.id || ''}
+                  onChange={(e) => setSelectedPaymentMethod(savedPaymentMethods.find(method => method.id === e.target.value) || null)}
+                  className={`w-full rounded-md border px-3 py-2 text-sm ${t.border} ${darkMode ? 'bg-gray-900 text-white' : 'bg-white text-gray-900'}`}
+                >
+                  <option value="">Choose a card</option>
+                  {savedPaymentMethods.map(method => (
+                    <option key={method.id} value={method.id}>{method.brand} ending in {method.last4}</option>
+                  ))}
+                </select>
+              </>
+            )}
+            {extensionCost > 0 && savedPaymentMethods.length === 0 && (
+              <p className={`mt-4 text-sm ${t.body}`}>Save a card on your <Link to="/profile" className={t.link}>profile</Link> to pay for this extension.</p>
+            )}
 
             {extendingError && <p className="mt-3 text-sm text-red-600" role="alert">{extendingError}</p>}
           </Modal>

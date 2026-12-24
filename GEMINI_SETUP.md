@@ -46,7 +46,7 @@ npm install @google/genai
 
 2. **Example .env entry:**
    ```bash
-   GEMINI_API_KEY=AIzaSyBxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+   GEMINI_API_KEY=your_gemini_api_key_here
    ```
 
 ## Step 4: Test the Integration

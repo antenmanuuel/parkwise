@@ -12,13 +12,14 @@ const NotificationHelper = require('./notificationHelper');
 const User = require('../models/users');
 // Import email service for sending email notifications
 const emailService = require('../services/emailService');
+const { releaseSpace } = require('./lotCapacity');
 
 /**
  * Updates the status of expired reservations in the system
  * 
  * This function performs several operations:
  * 1. Identifies reservations with end times in the past but not marked as completed
- * 2. Updates their status to 'completed' in bulk
+ * 2. Marks each one 'completed' and gives its space back to the lot
  * 3. Sends notifications (both in-app and email) to users about their completed reservations
  * 4. Includes different messaging for metered vs permit-based parking
  * 
@@ -41,28 +42,32 @@ const updateExpiredReservations = async () => {
             endTime: { $lt: now }                  // Only consider reservations where end time is earlier than now
         }).populate('lotId');                      // Include lot details for notification messages
 
+        const completedReservations = [];
+
         // If we found expired reservations that need updating
         if (expiredReservations.length > 0) {
             console.log(`Found ${expiredReservations.length} expired reservations to update`);
 
-            //  BULK UPDATE RESERVATION STATUS 
-            // Use updateMany for efficient bulk update instead of individual updates
-            // This marks all expired reservations as 'completed' in a single database operation
-            const updateResult = await Reservation.updateMany(
-                {
-                    status: { $in: ['active', 'pending'] },
-                    endTime: { $lt: now }
-                },
-                { $set: { status: 'completed' } }
-            );
+            //  UPDATE STATUS AND FREE THE SPACE 
+            // Each reservation is claimed with a conditional update, so overlapping runs
+            // (or a cancellation at the same moment) can't free the same space twice
+            for (const reservation of expiredReservations) {
+                const updated = await Reservation.findOneAndUpdate(
+                    { _id: reservation._id, status: { $in: ['active', 'pending'] }, endTime: { $lt: now } },
+                    { $set: { status: 'completed' } }
+                );
+                if (!updated) continue;
 
-            // Log the number of documents that were actually modified
-            // Note: modifiedCount is used in newer MongoDB versions, nModified in older versions
-            console.log(`Updated ${updateResult.nModified || updateResult.modifiedCount} expired reservations to completed`);
+                completedReservations.push(reservation);
+                if (reservation.lotId) {
+                    await releaseSpace(reservation.lotId._id);
+                }
+            }
+            console.log(`Updated ${completedReservations.length} expired reservations to completed`);
 
             //  NOTIFICATION PROCESSING 
             // For each expired reservation, create notifications to inform users
-            for (const reservation of expiredReservations) {
+            for (const reservation of completedReservations) {
                 try {
                     //  IN-APP NOTIFICATION 
                     // Create in-app notification that will appear in the user's notification center
@@ -137,7 +142,7 @@ const updateExpiredReservations = async () => {
         }
 
         // Return count of updated reservations for reporting/logging
-        return expiredReservations.length;
+        return completedReservations.length;
     } catch (error) {
         // Catch and log any unexpected errors in the entire process
         console.error('Error updating expired reservations:', error);

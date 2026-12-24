@@ -11,10 +11,10 @@ const PermitSchema = new mongoose.Schema(
       type: String,
       required: true
     },
+    // Matches a name in Lot.permitTypes, e.g. 'Resident Zone 3'
     permitType: {
       type: String,
-      required: true,
-      enum: ['Student', 'Faculty', 'Staff', 'Visitor', 'Commuter Core', 'Commuter Perimeter', 'Commuter Satelite']
+      required: true
     },
     // Reference to the user (if available), stored as ObjectId to relate to our User model
     userId: {

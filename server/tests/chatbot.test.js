@@ -1,3 +1,7 @@
+// Use the rule-based replies, so the tests never call the real Gemini API
+process.env.GEMINI_API_KEY = '';
+process.env.JWT_SECRET = 'test-secret';
+
 const request = require('supertest');
 const express = require('express');
 const mongoose = require('mongoose');
@@ -38,8 +42,8 @@ describe('Chatbot API', () => {
 
     // Generate auth token
     authToken = jwt.sign(
-      { id: testUser._id, email: testUser.email },
-      process.env.JWT_SECRET || 'test-secret',
+      { userId: testUser._id, email: testUser.email },
+      process.env.JWT_SECRET,
       { expiresIn: '1h' }
     );
 
@@ -53,7 +57,7 @@ describe('Chatbot API', () => {
       availableSpaces: 50,
       permitTypes: ['Student'],
       hourlyRate: 2.50,
-      status: 'active'
+      status: 'Active'
     });
     await testLot.save();
   });
@@ -77,7 +81,7 @@ describe('Chatbot API', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.response).toContain('Test');
-      expect(response.body.response).toContain('parking');
+      expect(response.body.response).toMatch(/parking/i);
       expect(response.body.data).toHaveProperty('availableLots');
     });
 
@@ -170,8 +174,8 @@ describe('Chatbot API', () => {
     it('should handle errors gracefully', async () => {
       // Test with invalid user ID in token
       const invalidToken = jwt.sign(
-        { id: new mongoose.Types.ObjectId(), email: 'invalid@test.com' },
-        process.env.JWT_SECRET || 'test-secret',
+        { userId: new mongoose.Types.ObjectId(), email: 'invalid@test.com' },
+        process.env.JWT_SECRET,
         { expiresIn: '1h' }
       );
 

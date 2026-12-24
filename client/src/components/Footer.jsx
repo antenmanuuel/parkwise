@@ -19,7 +19,7 @@ const Footer = ({ darkMode }) => {
         <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1.5fr] gap-8">
           <div>
             <p className={`font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-              P4<span className="text-sbu">SBU</span>
+              Park<span className="text-sbu">Wise</span>
             </p>
             <p className={`mt-2 max-w-sm ${text}`}>
               Parking reservations, permits, and citations for the Stony Brook University community.

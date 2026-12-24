@@ -4,109 +4,36 @@ describe('User Login', () => {
     });
 
     it('should login with valid student credentials', function () {
-        const currentUser = this.users.validUser;
-
-        cy.intercept('GET', '/dashboard').as('dashboardLoad');
-
-        // Visit login page
-        cy.visit('/login');
-
-        // Enter valid credentials
-        cy.get('#email-address').clear().type(currentUser.email);
-        cy.get('#password').clear().type(currentUser.password, { log: false });
-
-        // Click login button
-        cy.get('button[id="login button"]').click();
-
-        // Wait for loading state or API response
-        cy.wait('@dashboardLoad');
-
-        // Check redirect to dashboard with a longer timeout
-        cy.url({ timeout: 10000 }).should('include', '/dashboard');
+        cy.ensureStudent();
+        cy.login(this.users.validUser.email, this.users.validUser.password);
+        cy.location('pathname', { timeout: 10000 }).should('eq', '/dashboard');
     });
 
     it('should login with valid admin credentials', function () {
-        const admin = this.users.admin;
-
-        cy.intercept('GET', '/admin-dashboard').as('adminDashboard');
-
-        // Visit login page
-        cy.visit('/login');
-
-        // Enter admin credentials
-        cy.get('#email-address').clear().type(admin.email);
-        cy.get('#password').clear().type(admin.password, { log: false });
-
-        // Click login button
-        cy.get('button[id="login button"]').click();
-
-        // Wait for loading state or API response
-        cy.wait('@adminDashboard');
-
-        // Check redirect to admin-dashboard with a longer timeout
-        cy.url({ timeout: 10000 }).should('include', '/admin-dashboard');
+        cy.login(this.users.admin.email, this.users.admin.password);
+        cy.location('pathname', { timeout: 10000 }).should('eq', '/admin-dashboard');
     });
 
     it('should show error for invalid credentials', function () {
-        const invalid = this.users.invalidUser;
-
-        // Visit login page
-        cy.visit('/login');
-
-        // Enter invalid credentials
-        cy.get('#email-address').clear().type(invalid.email);
-        cy.get('#password').clear().type(invalid.password, { log: false });
-
-        // Click login button
-        cy.get('button[id="login button"]').click();
-
-        // Wait for error response
-        cy.wait(1000);
-
-        // Check for error message
-        cy.get('[id="error-msg"]').should('exist');
-        cy.contains('Error:').should('be.visible');
+        cy.login(this.users.invalidUser.email, this.users.invalidUser.password);
+        cy.get('[role="alert"]').should('be.visible').and('contain', 'Invalid email or password');
+        cy.location('pathname').should('eq', '/login');
     });
 
-    it('should validate required fields', function () {
-        // Visit login page
+    it('should validate required fields', () => {
         cy.visit('/login');
-
-        // Submit empty form
-        cy.get('button[id="login button"]').click();
-
-        // Check for validation errors
-        cy.contains('Email is required').should('be.visible');
-        cy.contains('Password is required').should('be.visible');
+        cy.get('form').contains('button', 'Sign in').click();
+        cy.get('#login-email-error').should('be.visible');
+        cy.get('#login-password-error').should('be.visible');
     });
 
-    it('should check password length validation', function () {
-        // Visit login page
-        cy.visit('/login');
-
-        // Enter valid email but short password
-        cy.get('#email-address').clear().type('test@example.com');
-        cy.get('#password').clear().type('short');
-
-        // Submit the form
-        cy.get('button[id="login button"]').click();
-
-        // Check for password validation error
-        cy.contains('Password must be at least 8 characters').should('be.visible');
+    it('should reject a wrong password', function () {
+        cy.login(this.users.admin.email, 'short');
+        cy.get('[role="alert"]').should('be.visible').and('contain', 'Invalid email or password');
     });
 
-    it('should validate email format', function () {
-        // Visit login page
-        cy.visit('/login');
-
-        // Enter invalid email format
-        cy.get('#email-address').clear().type('invalid-email');
-        cy.get('#password').clear().type('password123');
-
-        // Submit the form
-        cy.get('button[id="login button"]').click();
-
-        // Check for email validation error
-        cy.contains('Email is invalid').should('be.visible');
+    it('should validate email format', () => {
+        cy.login('invalid-email', 'password123');
+        cy.get('#login-email-error').should('be.visible').and('contain', 'valid email');
     });
 });

@@ -290,8 +290,9 @@ describe('Reservation Routes', () => {
                 availableSpaces: 5,
                 features: { isMetered: true }
             },
-            startTime: new Date(),
-            endTime: new Date(Date.now() + 3600000),
+            // A Monday inside metered hours, so the extra time has a price
+            startTime: new Date(2030, 0, 7, 10),
+            endTime: new Date(2030, 0, 7, 11),
             totalPrice: 2.50,
             paymentStatus: 'completed',
             stripePaymentIntentId: 'pi_original123',

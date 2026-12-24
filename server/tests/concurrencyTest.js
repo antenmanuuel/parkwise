@@ -6,12 +6,23 @@ const fs = require('fs');
 const jwt = require('jsonwebtoken');
 
 // Configuration
-const API_BASE_URL = 'http://localhost:5000/api'; // Default server API URL
-const MONGODB_URI = 'mongodb+srv://anten:Test2001@p4sbu.wmmfr.mongodb.net/?retryWrites=true&w=majority&appName=P4SBU'; // MongoDB Atlas connection
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+
+// The server must be running and using the same database and JWT secret as this script
+const API_BASE_URL = process.env.API_BASE_URL || `http://localhost:${process.env.PORT || 8080}/api`;
+const MONGODB_URI = process.env.MONGODB_URI;
+
+// This script creates and deletes records, so only run it against a local database
+if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/]/.test(MONGODB_URI || '')) {
+    console.error('MONGODB_URI must point to a local MongoDB to run this test.');
+    process.exit(1);
+}
 const NUM_USERS = 5; // Reduced number for easier debugging, can increase later
-const TEST_DATE = '2025-05-02';
-const TEST_START_TIME = '15:00'; // 3:00 PM
-const TEST_END_TIME = '16:00'; // 4:00 PM
+// Parking is free on weekends, so booking next Saturday needs no payment
+const TEST_START = new Date();
+TEST_START.setDate(TEST_START.getDate() + (6 - TEST_START.getDay() || 7));
+TEST_START.setHours(15, 0, 0, 0);
+const TEST_END = new Date(TEST_START.getTime() + 60 * 60 * 1000);
 const TARGET_LOCATION = 'Test Location';
 const TARGET_LOT = 'Test Concurrency Lot';
 // Get JWT Secret from environment or use a test secret
@@ -296,126 +307,22 @@ async function createCarInDatabase(user) {
 }
 
 /**
- * Create reservation directly in the database 
+ * Create a reservation through the API, so the test covers the real booking code
  */
-async function createReservationInDatabase(user, lotId, carId) {
-    const client = new MongoClient(MONGODB_URI);
+async function createReservationThroughApi(user, lotId, carId) {
     try {
-        await client.connect();
-        const db = client.db();
-        const reservationsCollection = db.collection('reservations');
-        const lotsCollection = db.collection('lots');
+        const response = await axios.post(`${API_BASE_URL}/reservations`, {
+            lotId,
+            startTime: TEST_START,
+            endTime: TEST_END,
+            permitType: 'student',
+            vehicleInfo: { carId }
+        }, { headers: { Authorization: `Bearer ${user.token}` } });
 
-        console.log(`Creating reservation for user ${user.email}, lot ${lotId}, car ${carId}...`);
-
-        // First check if there are available spots
-        const lotObjectId = typeof lotId === 'string' ? new ObjectId(lotId) : lotId;
-        const lot = await lotsCollection.findOne({ _id: lotObjectId });
-
-        if (!lot) {
-            return { status: 'failed', message: 'Parking lot not found' };
-        }
-
-        if (lot.availableSpaces <= 0) {
-            console.log(`❌ [${user.email}] No available spaces in lot ${lot.name}`);
-            return { status: 'failed', message: 'No available parking spaces' };
-        }
-
-        // Generate a unique reservation ID
-        const date = new Date();
-        const dateStr = date.getFullYear().toString() +
-            (date.getMonth() + 1).toString().padStart(2, '0') +
-            date.getDate().toString().padStart(2, '0');
-        const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-        const reservationId = `RES-${dateStr}-${randomSuffix}`;
-
-        // Create dates from strings
-        const startTimeDate = new Date(`${TEST_DATE}T${TEST_START_TIME}:00`);
-        const endTimeDate = new Date(`${TEST_DATE}T${TEST_END_TIME}:00`);
-
-        // Convert string IDs to ObjectId if they're not already
-        const userObjectId = typeof user._id === 'string' ? new ObjectId(user._id) : user._id;
-        const carObjectId = typeof carId === 'string' ? new ObjectId(carId) : carId;
-
-        // Create reservation data matching the schema
-        const reservationData = {
-            reservationId: reservationId,
-            user: userObjectId,
-            lotId: lotObjectId,
-            startTime: startTimeDate,
-            endTime: endTimeDate,
-            permitType: 'student', // Default permit type
-            vehicleInfo: carObjectId,
-            paymentStatus: 'completed',
-            stripePaymentIntentId: `pi_test_${Date.now()}`,
-            stripePaymentMethodId: `pm_test_${Date.now()}`,
-            stripeReceiptUrl: `https://test.receipt.url/${Date.now()}`,
-            status: 'active',
-            totalPrice: 5.00, // Fixed price for test
-            notes: 'Created for concurrency testing',
-            testId: TEST_ID, // For test identification (not in schema but helpful)
-            createdAt: new Date(),
-            updatedAt: new Date()
-        };
-
-        // Use a session for transaction to ensure atomicity
-        const session = client.startSession();
-        let reservationResult;
-
-        try {
-            await session.withTransaction(async () => {
-                // Decrement available spaces atomically
-                const updateResult = await lotsCollection.findOneAndUpdate(
-                    { _id: lotObjectId, availableSpaces: { $gt: 0 } }, // Only update if spots available
-                    { $inc: { availableSpaces: -1 } },
-                    { returnDocument: 'after', session }
-                );
-
-                // If no update happened, it means another concurrent user got the spot
-                if (!updateResult.value) {
-                    throw new Error('No available parking spaces');
-                }
-
-                // Insert the reservation
-                const insertResult = await reservationsCollection.insertOne(
-                    reservationData,
-                    { session }
-                );
-
-                if (!insertResult.insertedId) {
-                    throw new Error('Failed to create reservation');
-                }
-
-                reservationResult = {
-                    status: 'success',
-                    reservationId: reservationId,
-                    _id: insertResult.insertedId.toString(),
-                    availableSpaces: updateResult.value.availableSpaces
-                };
-            });
-
-            if (reservationResult) {
-                console.log(`Successfully created reservation with ID: ${reservationId} (${reservationResult.availableSpaces} spots remaining)`);
-                return reservationResult;
-            } else {
-                return { status: 'failed', message: 'Transaction failed' };
-            }
-        } catch (error) {
-            if (error.message === 'No available parking spaces') {
-                console.error(`Transaction failed: All parking spaces were taken by other users`);
-                return { status: 'failed', message: 'All parking spaces were taken by other users' };
-            } else {
-                console.error(`Transaction failed: ${error.message}`);
-                return { status: 'failed', message: `Transaction failed: ${error.message}` };
-            }
-        } finally {
-            await session.endSession();
-        }
+        const { reservation } = response.data.data;
+        return { status: 'success', reservationId: reservation.reservationId, _id: reservation.id };
     } catch (error) {
-        console.error('Create reservation in database failed:', error);
-        return { status: 'failed', message: error.message };
-    } finally {
-        await client.close();
+        return { status: 'failed', message: error.response?.data?.message || error.message };
     }
 }
 
@@ -549,7 +456,7 @@ async function runSingleUserTest(user) {
         result.steps.push('reservation');
 
         try {
-            const reservationResponse = await createReservationInDatabase(user, user.lotId, user.carId);
+            const reservationResponse = await createReservationThroughApi(user, user.lotId, user.carId);
 
             if (!reservationResponse || reservationResponse.status === 'failed') {
                 // More descriptive error message that includes the actual reason
@@ -682,7 +589,7 @@ async function cleanupTestData(lotId, users = []) {
 
         // Delete test reservations
         const reservationsCollection = db.collection('reservations');
-        let reservationQuery = { testId: TEST_ID };
+        let reservationQuery = { user: { $in: users.map(u => new ObjectId(u._id)) } };
         const reservationResult = await reservationsCollection.deleteMany(reservationQuery);
         console.log(`Removed ${reservationResult.deletedCount} test reservations`);
 
@@ -740,7 +647,7 @@ function logResults(results) {
         let reason = f.message || 'Unknown error';
 
         // Categorize and improve common error messages
-        if (reason.includes('No available parking spaces')) {
+        if (reason.includes('No available spaces')) {
             reason = 'Parking lot full: No available spaces remaining';
         } else if (reason.includes('No valid response')) {
             reason = 'Failed to reserve: All spots were taken';
@@ -1076,6 +983,11 @@ async function concurrencyTest(numUsers = 5, capacity = 2) {
         console.log(`Expected Success Rate: ${results.summary.expectedSuccessRate}`);
         console.log(`Capacity Utilization: ${results.summary.capacityUtilization}`);
 
+        if (successCount !== Math.min(numUsers, capacity)) {
+            console.error(`❌ Expected ${Math.min(numUsers, capacity)} successful reservations, got ${successCount}`);
+            process.exitCode = 1;
+        }
+
         console.log("\n⏱️ Concurrency Metrics:");
         console.log(`Max Concurrent Requests: ${results.summary.maxConcurrentRequests}`);
         console.log(`Total Test Duration: ${results.duration}ms`);
@@ -1105,7 +1017,7 @@ async function concurrencyTest(numUsers = 5, capacity = 2) {
                 let reason = r.message || 'Unknown error';
 
                 // Categorize and improve common error messages
-                if (reason.includes('No available parking spaces')) {
+                if (reason.includes('No available spaces')) {
                     reason = 'Parking lot full: No available spaces remaining';
                 } else if (reason.includes('No valid response')) {
                     reason = 'Failed to reserve: All spots were taken';

@@ -151,7 +151,7 @@ router.get('/:id', verifyToken, async (req, res) => {
  * Records revenue data for paid permits
  * Sends notifications and emails to the user
  * 
- * @access Authenticated users
+ * @access Admin only
  * @middleware verifyToken - Ensures request has valid authentication
  * @body {string} permitNumber - Unique identifier for the permit
  * @body {string} permitName - Display name for the permit
@@ -169,7 +169,7 @@ router.get('/:id', verifyToken, async (req, res) => {
  * @body {string} permitTypeId - Reference to the permit type template
  * @returns {Object} - Success message and created permit data
  */
-router.post('/', verifyToken, async (req, res) => {
+router.post('/', verifyToken, isAdmin, async (req, res) => {
   try {
     // Expected body: permitNumber, permitName, permitType, userId, userFullName, userEmail, lots,
     // startDate, endDate, status, price, paymentStatus, paymentId, permitTypeId
@@ -278,13 +278,13 @@ router.post('/', verifyToken, async (req, res) => {
  * Records revenue when payment status changes to paid
  * Sends notifications to users about permit changes
  * 
- * @access Authenticated users
+ * @access Admin only
  * @middleware verifyToken - Ensures request has valid authentication
  * @param {string} id - ID of permit to update
  * @body {Object} - Fields to update (all fields optional)
  * @returns {Object} - Success message and updated permit data
  */
-router.put('/:id', verifyToken, async (req, res) => {
+router.put('/:id', verifyToken, isAdmin, async (req, res) => {
   try {
     // Get the current permit to compare changes
     const currentPermit = await Permit.findById(req.params.id);

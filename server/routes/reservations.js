@@ -24,6 +24,8 @@ const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const Car = require('../models/car');
 const { updateExpiredReservations } = require('../utils/reservationUtils');
 const RevenueStatistics = require('../models/revenue_statistics');
+const { claimSpace, releaseSpace } = require('../utils/lotCapacity');
+const { calculateHourlyPrice, isWeekendDay } = require('../utils/pricing');
 
 /**
  * Helper function to generate a unique reservation ID
@@ -96,7 +98,7 @@ router.get('/', verifyToken, async (req, res) => {
 
         // Get reservations with lot and vehicle details
         let reservations = await Reservation.find(query)
-            .populate('lotId', 'name address location permitTypes')
+            .populate('lotId', 'name address location permitTypes hourlyRate semesterRate rateType features')
             .populate('vehicleInfo', 'plateNumber stateProv make model color bodyType')
             .sort({ startTime: -1 });
 
@@ -232,57 +234,18 @@ router.post('/:id/cancel', verifyToken, async (req, res) => {
         const isPermitBasedLot = lot && lot.rateType === 'Permit-based';
         const isMeteredLot = lot && lot.features && lot.features.isMetered;
 
-        // For metered lots, calculate the actual billable amount based on time constraints
-        let adjustedPrice = reservation.totalPrice;
-
-        if (isMeteredLot && lot) {
-            // Check if it's a weekend (0 = Sunday, 6 = Saturday)
-            const dayOfWeek = new Date(reservation.startTime).getDay();
-            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-
-            if (isWeekend) {
-                // Free on weekends
-                console.log("Weekend reservation - no charge for metered lot");
-                adjustedPrice = 0;
-            } else {
-                // Calculate billable hours (only between 7am and 7pm)
-                const startHour = new Date(reservation.startTime).getHours();
-                const startMinute = new Date(reservation.startTime).getMinutes();
-                const endHour = new Date(reservation.endTime).getHours();
-                const endMinute = new Date(reservation.endTime).getMinutes();
-
-                // Convert to decimal hours for more accurate calculation
-                const startTimeDecimal = startHour + (startMinute / 60);
-                const endTimeDecimal = endHour + (endMinute / 60);
-
-                // Define billable window (7AM to 7PM = 7.0 to 19.0)
-                const billableStartHour = 7.0;
-                const billableEndHour = 19.0;
-
-                // Calculate overlap with billable hours
-                const overlapStart = Math.max(startTimeDecimal, billableStartHour);
-                const overlapEnd = Math.min(endTimeDecimal, billableEndHour);
-                const billableHours = Math.max(0, overlapEnd - overlapStart);
-
-                // Use hourlyRate with a default of $2.50 if not defined
-                const hourlyRate = lot.hourlyRate || 2.50;
-                adjustedPrice = billableHours * hourlyRate;
-
-                // Ensure the price is a valid number
-                if (isNaN(adjustedPrice) || adjustedPrice < 0) {
-                    console.log("Warning: Invalid price calculation result. Using default pricing.");
-                    adjustedPrice = 0;
-                }
-
-                console.log(`Metered lot reservation: ${billableHours.toFixed(1)} billable hours (7am-7pm only) at $${hourlyRate}/hour = $${adjustedPrice.toFixed(2)}`);
-            }
-        }
+        // Extensions are charged separately, so each one has its own payment to refund
+        const extensions = reservation.extensionHistory || [];
+        const extensionTotal = extensions.reduce((sum, extension) => sum + (extension.additionalPrice || 0), 0);
+        const payments = [
+            { paymentIntentId: reservation.stripePaymentIntentId, amount: reservation.totalPrice - extensionTotal },
+            ...extensions.map(extension => ({ paymentIntentId: extension.paymentIntentId, amount: extension.additionalPrice }))
+        ].filter(payment => payment.paymentIntentId && payment.amount > 0);
 
         // Log reservation details to help with debugging
         console.log('Cancelling reservation:', {
             id: reservation.reservationId,
             originalPrice: reservation.totalPrice,
-            adjustedPrice: adjustedPrice,
             status: reservation.status,
             isFreeReservation: reservation.isFreeReservation,
             freeReason: reservation.freeReason,
@@ -294,90 +257,75 @@ router.post('/:id/cancel', verifyToken, async (req, res) => {
 
         // Process refund if applicable
         let refundResult = null;
-        if (reservation.stripePaymentIntentId && reservation.totalPrice > 0) {
+        if (payments.length > 0) {
             // First check: is this a permit-based lot (meaning the payment was for a permit, not just a reservation)
 
             // Second check: is there a permit linked to this payment
-            const permitLinkedToPayment = await Permit.findOne({
-                userId: req.user.userId,
-                paymentId: reservation.stripePaymentIntentId
-            });
+            const permitLinkedToPayment = reservation.stripePaymentIntentId
+                ? await Permit.findOne({
+                    userId: req.user.userId,
+                    paymentId: reservation.stripePaymentIntentId
+                })
+                : null;
 
             // Do not refund if this was a permit purchase (either permit-based lot or explicit permit link)
             if (!isPermitBasedLot && !permitLinkedToPayment) {
                 try {
-                    // Use the adjusted price based on billable hours for metered lots
-                    const refundAmount = isMeteredLot ? adjustedPrice : reservation.totalPrice;
-
-                    // Skip refund if the amount is zero
-                    if (refundAmount <= 0) {
-                        console.log("Skipping refund because adjusted amount is $0");
-                        refundResult = {
-                            refundId: null,
-                            amount: 0,
-                            status: 'skipped',
-                            reason: 'No billable hours based on time constraints'
-                        };
-                    } else {
-                        const refund = await stripe.refunds.create({
-                            payment_intent: reservation.stripePaymentIntentId,
-                            amount: Math.round(refundAmount * 100)
-                        });
-
-                        refundResult = {
-                            refundId: refund.id,
-                            amount: refund.amount / 100,
-                            status: refund.status,
-                            originalAmount: reservation.totalPrice,
-                            adjustedAmount: adjustedPrice
-                        };
-
-                        reservation.paymentStatus = 'refunded';
-                        // Update the refundInfo field for proper billing history tracking
-                        reservation.refundInfo = {
-                            refundId: refund.id,
-                            amount: refund.amount / 100,
-                            status: refund.status,
-                            refundedAt: new Date(),
-                            originalAmount: reservation.totalPrice,
-                            adjustedAmount: adjustedPrice
-                        };
-
-                        // Record refund in revenue statistics
+                    const refunds = [];
+                    for (const payment of payments) {
                         try {
-                            // Use the appropriate refund type based on the lot type
-                            if (isMeteredLot || (lot.rateType === 'Hourly')) {
-                                await RevenueStatistics.recordMeteredRefund(refund.amount / 100);
-                                console.log(`Recorded metered parking refund: $${refund.amount / 100} for reservation at ${lot.name}`);
-                            } else {
-                                await RevenueStatistics.recordRefund(refund.amount / 100);
-                                console.log(`Recorded refund: $${refund.amount / 100} for reservation at ${lot.name}`);
-                            }
-                        } catch (revenueError) {
-                            console.error('Failed to record refund in revenue statistics:', revenueError);
-                            // Continue processing even if revenue recording fails
+                            refunds.push(await stripe.refunds.create({
+                                payment_intent: payment.paymentIntentId,
+                                amount: Math.round(payment.amount * 100)
+                            }));
+                        } catch (refundError) {
+                            console.error(`Refund failed for payment ${payment.paymentIntentId}:`, refundError);
                         }
+                    }
+
+                    if (refunds.length === 0) {
+                        throw new Error('No payments could be refunded');
+                    }
+
+                    const refundedAmount = refunds.reduce((sum, refund) => sum + refund.amount, 0) / 100;
+                    refundResult = {
+                        refundId: refunds[0].id,
+                        amount: refundedAmount,
+                        status: refunds[0].status,
+                        originalAmount: reservation.totalPrice
+                    };
+
+                    reservation.paymentStatus = 'refunded';
+                    // Update the refundInfo field for proper billing history tracking
+                    reservation.refundInfo = {
+                        refundId: refunds[0].id,
+                        amount: refundedAmount,
+                        status: refunds[0].status,
+                        refundedAt: new Date()
+                    };
+
+                    // Record refund in revenue statistics
+                    try {
+                        // Use the appropriate refund type based on the lot type
+                        if (isMeteredLot || lot?.rateType === 'Hourly') {
+                            await RevenueStatistics.recordMeteredRefund(refundedAmount);
+                        } else {
+                            await RevenueStatistics.recordRefund(refundedAmount);
+                        }
+                    } catch (revenueError) {
+                        console.error('Failed to record refund in revenue statistics:', revenueError);
+                        // Continue processing even if revenue recording fails
                     }
 
                     // Add specific notification for metered lot refunds
                     if (isMeteredLot) {
                         try {
-                            // Only send notification if there was an actual refund
-                            if (refundResult.status !== 'skipped' && refundResult.amount > 0) {
-                                await NotificationHelper.createSystemNotification(
-                                    req.user.userId,
-                                    'Refund Processed',
-                                    `A refund of $${refundResult.amount.toFixed(2)} has been processed for your cancelled reservation at ${lot.name}.`,
-                                    '/billing'
-                                );
-                            } else {
-                                await NotificationHelper.createSystemNotification(
-                                    req.user.userId,
-                                    'Reservation Cancelled',
-                                    `Your reservation at ${lot.name} has been cancelled. No refund was processed as there were no billable hours based on time-based pricing rules.`,
-                                    '/billing'
-                                );
-                            }
+                            await NotificationHelper.createSystemNotification(
+                                req.user.userId,
+                                'Refund Processed',
+                                `A refund of $${refundResult.amount.toFixed(2)} has been processed for your cancelled reservation at ${lot.name}.`,
+                                '/billing'
+                            );
                         } catch (error) {
                             console.error('Error sending refund notification:', error);
                         }
@@ -398,10 +346,7 @@ router.post('/:id/cancel', verifyToken, async (req, res) => {
 
         // Free up the parking space
         if (reservation.lotId) {
-            await Lot.findByIdAndUpdate(
-                reservation.lotId._id,
-                { $inc: { availableSpaces: 1 } }
-            );
+            await releaseSpace(reservation.lotId._id);
         }
 
         // Notify user
@@ -501,7 +446,7 @@ router.post('/:id/cancel', verifyToken, async (req, res) => {
  */
 router.post('/:id/extend', verifyToken, async (req, res) => {
     try {
-        const { additionalHours } = req.body;
+        const additionalHours = Number(req.body.additionalHours);
 
         if (!additionalHours || isNaN(additionalHours) || additionalHours <= 0) {
             return res.status(400).json({
@@ -538,12 +483,21 @@ router.post('/:id/extend', verifyToken, async (req, res) => {
         // Calculate additional price
         let additionalPrice = 0;
         if (reservation.lotId && reservation.lotId.rateType === 'Hourly') {
-            additionalPrice = additionalHours * reservation.lotId.hourlyRate;
+            // Only charge for the added time that falls inside billable hours
+            const priceUntil = (end) => calculateHourlyPrice(reservation.lotId, reservation.startTime, end);
+            additionalPrice = Math.round((priceUntil(newEndTime) - priceUntil(currentEndTime)) * 100) / 100;
+        }
+
+        if (additionalPrice > 0 && !req.body.paymentMethodId) {
+            return res.status(402).json({
+                success: false,
+                message: `Extending this reservation costs $${additionalPrice.toFixed(2)}. Please choose a card to pay with.`
+            });
         }
 
         // Process additional payment if needed
         let paymentResult = null;
-        if (additionalPrice > 0 && req.body.paymentMethodId) {
+        if (additionalPrice > 0) {
             try {
                 // Get user to check for customer ID
                 const user = await User.findById(req.user.userId);
@@ -582,6 +536,13 @@ router.post('/:id/extend', verifyToken, async (req, res) => {
                 }
 
                 const paymentIntent = await stripe.paymentIntents.create(paymentOptions);
+                if (paymentIntent.status !== 'succeeded') {
+                    await stripe.paymentIntents.cancel(paymentIntent.id);
+                    return res.status(402).json({
+                        success: false,
+                        message: 'This card needs extra verification. Please try a different card.'
+                    });
+                }
 
                 paymentResult = {
                     success: true,
@@ -738,8 +699,34 @@ router.put('/check-expired', verifyToken, async (req, res) => {
  * - permitToReplaceId: ID of permit to replace (if switching)
  */
 router.post('/', verifyToken, async (req, res) => {
+    // Tracked outside the try block so a failure part-way through can be undone
+    let claimedLotId = null;
+    let chargedPaymentIntentId = null;
+    let newPermit = null;
+
+    const undoBooking = async () => {
+        if (newPermit) {
+            await Permit.deleteOne({ _id: newPermit._id });
+            newPermit = null;
+        }
+        if (claimedLotId) {
+            await releaseSpace(claimedLotId);
+            claimedLotId = null;
+        }
+        if (chargedPaymentIntentId) {
+            await stripe.refunds.create({ payment_intent: chargedPaymentIntentId });
+            chargedPaymentIntentId = null;
+        }
+    };
+
     try {
         const { lotId, startTime, endTime, permitType, vehicleInfo, paymentInfo, isSwitchingPermitType, permitToReplaceId } = req.body;
+
+        const startDate = new Date(startTime);
+        const endDate = new Date(endTime);
+        if (isNaN(startDate) || isNaN(endDate) || endDate <= startDate) {
+            return res.status(400).json({ message: 'The end time must be after the start time' });
+        }
 
         // Get user information
         const user = await User.findById(req.user.userId);
@@ -774,88 +761,16 @@ router.post('/', verifyToken, async (req, res) => {
         // Calculate initial price based on lot type
         let totalPrice = 0;
         if (lot.rateType === 'Hourly') {
-            const start = new Date(startTime);
-            const end = new Date(endTime);
-
-            // Check if the reservation starts on a weekend (0 = Sunday, 6 = Saturday)
-            const isWeekend = start.getDay() === 0 || start.getDay() === 6;
-
-            // Free parking on weekends
-            if (isWeekend) {
-                console.log(`Reservation starts on weekend (day ${start.getDay()}) - parking is free`);
-                totalPrice = 0;
-            } else {
-                // For metered lots, charges are only imposed from 7am to 7pm on weekdays
-                const isMeteredLot = lot.features && lot.features.isMetered;
-
-                if (isMeteredLot) {
-                    // Check if it's a weekend (0 = Sunday, 6 = Saturday)
-                    const dayOfWeek = start.getDay();
-                    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-
-                    if (isWeekend) {
-                        // Free on weekends
-                        console.log("Weekend reservation - no charge for metered lot");
-                        totalPrice = 0;
-                    } else {
-                        // Calculate billable hours (only between 7am and 7pm)
-                        const startHour = start.getHours();
-                        const startMinute = start.getMinutes();
-                        const endHour = end.getHours();
-                        const endMinute = end.getMinutes();
-
-                        // Convert to decimal hours for more accurate calculation
-                        const startTimeDecimal = startHour + (startMinute / 60);
-                        const endTimeDecimal = endHour + (endMinute / 60);
-
-                        // Define billable window (7AM to 7PM = 7.0 to 19.0)
-                        const billableStartHour = 7.0;
-                        const billableEndHour = 19.0;
-
-                        // Calculate overlap with billable hours
-                        const overlapStart = Math.max(startTimeDecimal, billableStartHour);
-                        const overlapEnd = Math.min(endTimeDecimal, billableEndHour);
-                        const billableHours = Math.max(0, overlapEnd - overlapStart);
-
-                        // Use hourlyRate with a default of $2.50 if not defined
-                        const hourlyRate = lot.hourlyRate || 2.50;
-                        totalPrice = billableHours * hourlyRate;
-
-                        // Ensure the price is a valid number
-                        if (isNaN(totalPrice) || totalPrice < 0) {
-                            console.log("Warning: Invalid price calculation result. Using default pricing.");
-                            totalPrice = 0;
-                        }
-
-                        console.log(`Metered lot reservation: ${billableHours.toFixed(1)} billable hours (7am-7pm only) at $${hourlyRate}/hour = $${totalPrice.toFixed(2)}`);
-                    }
-                } else {
-                    // For non-metered hourly lots, charge for all hours
-                    const hours = (end - start) / (1000 * 60 * 60);
-                    totalPrice = hours * lot.hourlyRate;
-                }
-            }
-        } else if (lot.rateType === 'Permit-based') {
-            // Check if the reservation starts on a weekend (0 = Sunday, 6 = Saturday)
-            const start = new Date(startTime);
-            const isWeekend = start.getDay() === 0 || start.getDay() === 6;
-
-            // Free parking on weekends
-            if (isWeekend) {
-                console.log(`Permit-based reservation starts on weekend (day ${start.getDay()}) - parking is free`);
-                totalPrice = 0;
-            } else {
-                totalPrice = lot.semesterRate || 0;
-            }
+            totalPrice = calculateHourlyPrice(lot, startDate, endDate);
+        } else if (lot.rateType === 'Permit-based' && !isWeekendDay(startDate)) {
+            totalPrice = lot.semesterRate || 0;
         }
 
-        // Handle permit switching if requested
-        let permitSwitchResult = null;
+        // Validate the permit being replaced, if the user is switching permit types
+        let oldPermit = null;
         if (isSwitchingPermitType && permitToReplaceId) {
-            console.log(`Handling permit switch request: replacing permit ${permitToReplaceId} with new ${permitType} permit`);
-
             // Find the permit to replace
-            const oldPermit = await Permit.findById(permitToReplaceId);
+            oldPermit = await Permit.findById(permitToReplaceId);
             if (!oldPermit) {
                 return res.status(404).json({ message: 'Permit to replace not found' });
             }
@@ -864,64 +779,6 @@ router.post('/', verifyToken, async (req, res) => {
             if (oldPermit.userId.toString() !== user._id.toString()) {
                 return res.status(403).json({ message: 'Not authorized to replace this permit' });
             }
-
-            // Process refund for the old permit if it was paid
-            let refundResult = null;
-            if (oldPermit.paymentId && oldPermit.price > 0 && oldPermit.paymentStatus === 'paid') {
-                try {
-                    // Issue refund via Stripe
-                    const refund = await stripe.refunds.create({
-                        payment_intent: oldPermit.paymentId,
-                    });
-
-                    // Update permit status
-                    oldPermit.paymentStatus = 'refunded';
-                    oldPermit.status = 'inactive';
-                    oldPermit.refundId = refund.id;
-                    oldPermit.refundedAt = new Date();
-                    await oldPermit.save();
-
-                    refundResult = {
-                        customerId: user.stripeCustomerId,
-                        refundId: refund.id,
-                        amount: refund.amount / 100,
-                        status: refund.status
-                    };
-
-                    // Record permit refund in revenue statistics
-                    try {
-                        await RevenueStatistics.recordRefund(refund.amount / 100);
-                        console.log(`Recorded permit refund: $${refund.amount / 100} for ${oldPermit.permitType} permit`);
-                    } catch (revenueError) {
-                        console.error('Failed to record permit refund in revenue statistics:', revenueError);
-                        // Continue processing even if revenue recording fails
-                    }
-
-                    // Notify user of refund
-                    try {
-                        await NotificationHelper.createSystemNotification(
-                            user._id,
-                            'Permit Refunded',
-                            `Your ${oldPermit.permitType} permit has been refunded as part of switching to a new permit type.`,
-                            '/dashboard'
-                        );
-                    } catch (notificationError) {
-                        console.error('Error creating refund notification:', notificationError);
-                    }
-                } catch (refundError) {
-                    console.error('Refund processing error:', refundError);
-                    return res.status(400).json({
-                        message: 'Failed to process refund for existing permit',
-                        error: refundError.message
-                    });
-                }
-            }
-
-            permitSwitchResult = {
-                oldPermitId: oldPermit._id,
-                oldPermitType: oldPermit.permitType,
-                refundResult
-            };
         }
 
         // Retrieve all active user permits
@@ -932,7 +789,11 @@ router.post('/', verifyToken, async (req, res) => {
         });
 
         // Filter to only valid permits
-        const validUserPermits = userPermits.filter(permit => Permit.isValidPermit(permit));
+        const validUserPermits = userPermits.filter(permit =>
+            Permit.isValidPermit(permit) &&
+            // A permit being swapped out for a refund can't also cover this reservation
+            !(oldPermit && permit._id.equals(oldPermit._id))
+        );
         console.log(`User has ${validUserPermits.length} valid permits. Checking compatibility...`);
 
         // Check if any permit is compatible with the lot's required types
@@ -986,90 +847,19 @@ router.post('/', verifyToken, async (req, res) => {
             console.log('Compatible permit found or weekend - reservation will be free');
         }
 
-        // Process payment if needed
-        let paymentStatus = 'completed'; // Default to completed for free reservations
-        let stripePaymentIntentId = null;
-        let stripePaymentMethodId = null;
-        let stripeReceiptUrl = null;
-
-        // Only process payment if the price is greater than 0 and payment info is provided
-        if (totalPrice > 0 && paymentInfo) {
-            try {
-                const amount = totalPrice * 100; // Stripe expects amount in cents
-
-                // Define payment options
-                const paymentOptions = {
-                    amount: Math.round(amount),
-                    currency: 'usd',
-                    payment_method: paymentInfo.paymentMethodId,
-                    confirm: true,
-                    description: `Reservation for ${lot.name}`,
-                    metadata: {
-                        userId: req.user.userId,
-                        lotId: lotId,
-                        lotName: lot.name,
-                        startTime,
-                        endTime,
-                        permitType
-                    },
-                    receipt_email: user.email,
-                    automatic_payment_methods: {
-                        enabled: true,
-                        allow_redirects: 'never'
-                    }
-                };
-
-                // If customer has a Stripe customer ID, include it in the payment options
-                // This is required when using a saved payment method
-                if (user.stripeCustomerId) {
-                    paymentOptions.customer = user.stripeCustomerId;
-                    console.log(`Using customer ID from user: ${user.stripeCustomerId} for payment method: ${paymentInfo.paymentMethodId}`);
-                } else if (paymentInfo.customerId) {
-                    // If customerId is sent with the payment info, use that instead
-                    paymentOptions.customer = paymentInfo.customerId;
-                    console.log(`Using customer ID from payment info: ${paymentInfo.customerId} for payment method: ${paymentInfo.paymentMethodId}`);
-                }
-
-                const paymentIntent = await stripe.paymentIntents.create(paymentOptions);
-                paymentStatus = paymentIntent.status === 'succeeded' ? 'completed' : 'pending';
-                stripePaymentIntentId = paymentIntent.id;
-                stripePaymentMethodId = paymentInfo.paymentMethodId;
-                stripeReceiptUrl = paymentIntent.charges?.data[0]?.receipt_url || null;
-
-                // Record revenue statistics for this payment if it was successful
-                if (paymentStatus === 'completed' && totalPrice > 0) {
-                    try {
-                        // Only hourly parking revenue is tracked here (permit revenue is tracked separately)
-                        if (lot.rateType === 'Hourly' || (lot.features && lot.features.isMetered)) {
-                            await RevenueStatistics.recordMeteredPurchase(totalPrice);
-                            console.log(`Recorded metered parking revenue: $${totalPrice} for reservation at ${lot.name}`);
-                        } else {
-                            // For other types of non-permit reservations, record as permit revenue
-                            // since there isn't a specific category for non-metered, non-permit reservations
-                            await RevenueStatistics.recordPermitPurchase(totalPrice);
-                            console.log(`Recorded reservation revenue: $${totalPrice} for reservation at ${lot.name}`);
-                        }
-                    } catch (revenueError) {
-                        console.error('Failed to record revenue statistics:', revenueError);
-                        // Continue processing even if revenue recording fails
-                    }
-                }
-            } catch (stripeError) {
-                console.error('Stripe payment failed:', stripeError);
-                return res.status(400).json({
-                    message: 'Payment processing failed',
-                    error: stripeError.message
-                });
-            }
-        } else {
-            // For free reservations, mark payment as completed
-            if (totalPrice === 0) {
-                console.log('Free reservation - setting payment status to completed');
-                paymentStatus = 'completed';
-            }
+        // A reservation that costs money needs a card before it can be booked
+        if (totalPrice > 0 && !paymentInfo?.paymentMethodId) {
+            return res.status(402).json({
+                message: paymentInfo?.paymentMethod === 'solar'
+                    ? 'SOLAR billing is not available yet. Please pay by card.'
+                    : `This reservation costs $${totalPrice.toFixed(2)}. Please provide a card to pay with.`
+            });
         }
 
         // Process vehicle information
+        if (!vehicleInfo) {
+            return res.status(400).json({ message: 'Vehicle information is required' });
+        }
         let car;
         if (typeof vehicleInfo === 'string' || (vehicleInfo.carId && typeof vehicleInfo.carId === 'string')) {
             const carId = typeof vehicleInfo === 'string' ? vehicleInfo : vehicleInfo.carId;
@@ -1107,8 +897,157 @@ router.post('/', verifyToken, async (req, res) => {
             }
         }
 
+        // Take the space before charging, so the last space can't be sold twice
+        if (!await claimSpace(lot._id)) {
+            return res.status(400).json({ message: 'No available spaces in this lot' });
+        }
+        claimedLotId = lot._id;
+
+        // Handle permit switching if requested
+        let permitSwitchResult = null;
+        if (oldPermit) {
+            console.log(`Handling permit switch request: replacing permit ${permitToReplaceId} with new ${permitType} permit`);
+
+            // Process refund for the old permit if it was paid
+            let refundResult = null;
+            if (oldPermit.paymentId && oldPermit.price > 0 && oldPermit.paymentStatus === 'paid') {
+                try {
+                    // Issue refund via Stripe
+                    const refund = await stripe.refunds.create({
+                        payment_intent: oldPermit.paymentId,
+                    });
+
+                    // Update permit status
+                    oldPermit.paymentStatus = 'refunded';
+                    oldPermit.status = 'inactive';
+                    oldPermit.refundId = refund.id;
+                    oldPermit.refundedAt = new Date();
+                    await oldPermit.save();
+
+                    refundResult = {
+                        customerId: user.stripeCustomerId,
+                        refundId: refund.id,
+                        amount: refund.amount / 100,
+                        status: refund.status
+                    };
+
+                    // Record permit refund in revenue statistics
+                    try {
+                        await RevenueStatistics.recordRefund(refund.amount / 100);
+                        console.log(`Recorded permit refund: $${refund.amount / 100} for ${oldPermit.permitType} permit`);
+                    } catch (revenueError) {
+                        console.error('Failed to record permit refund in revenue statistics:', revenueError);
+                        // Continue processing even if revenue recording fails
+                    }
+
+                    // Notify user of refund
+                    try {
+                        await NotificationHelper.createSystemNotification(
+                            user._id,
+                            'Permit Refunded',
+                            `Your ${oldPermit.permitType} permit has been refunded as part of switching to a new permit type.`,
+                            '/dashboard'
+                        );
+                    } catch (notificationError) {
+                        console.error('Error creating refund notification:', notificationError);
+                    }
+                } catch (refundError) {
+                    console.error('Refund processing error:', refundError);
+                    await undoBooking();
+                    return res.status(400).json({
+                        message: 'Failed to process refund for existing permit',
+                        error: refundError.message
+                    });
+                }
+            }
+
+            permitSwitchResult = {
+                oldPermitId: oldPermit._id,
+                oldPermitType: oldPermit.permitType,
+                refundResult
+            };
+        }
+
+        // Process payment if needed
+        let paymentStatus = 'completed'; // Default to completed for free reservations
+        let stripePaymentIntentId = null;
+        let stripePaymentMethodId = null;
+        let stripeReceiptUrl = null;
+
+        if (totalPrice > 0) {
+            try {
+                const amount = totalPrice * 100; // Stripe expects amount in cents
+
+                // Define payment options
+                const paymentOptions = {
+                    amount: Math.round(amount),
+                    currency: 'usd',
+                    payment_method: paymentInfo.paymentMethodId,
+                    confirm: true,
+                    description: `Reservation for ${lot.name}`,
+                    metadata: {
+                        userId: req.user.userId,
+                        lotId: lotId,
+                        lotName: lot.name,
+                        startTime,
+                        endTime,
+                        permitType
+                    },
+                    receipt_email: user.email,
+                    automatic_payment_methods: {
+                        enabled: true,
+                        allow_redirects: 'never'
+                    }
+                };
+
+                // If customer has a Stripe customer ID, include it in the payment options
+                // This is required when using a saved payment method
+                if (user.stripeCustomerId) {
+                    paymentOptions.customer = user.stripeCustomerId;
+                    console.log(`Using customer ID from user: ${user.stripeCustomerId} for payment method: ${paymentInfo.paymentMethodId}`);
+                } else if (paymentInfo.customerId) {
+                    // If customerId is sent with the payment info, use that instead
+                    paymentOptions.customer = paymentInfo.customerId;
+                    console.log(`Using customer ID from payment info: ${paymentInfo.customerId} for payment method: ${paymentInfo.paymentMethodId}`);
+                }
+
+                const paymentIntent = await stripe.paymentIntents.create(paymentOptions);
+                if (paymentIntent.status !== 'succeeded') {
+                    // The app has no step for extra bank verification, so don't leave the payment open
+                    await stripe.paymentIntents.cancel(paymentIntent.id);
+                    throw new Error('This card needs extra verification. Please try a different card.');
+                }
+                chargedPaymentIntentId = paymentIntent.id;
+                stripePaymentIntentId = paymentIntent.id;
+                stripePaymentMethodId = paymentInfo.paymentMethodId;
+                stripeReceiptUrl = paymentIntent.charges?.data[0]?.receipt_url || null;
+
+                // Permit revenue is recorded below, when the permit is created
+                if (lot.rateType === 'Hourly') {
+                    try {
+                        await RevenueStatistics.recordMeteredPurchase(totalPrice);
+                    } catch (revenueError) {
+                        console.error('Failed to record revenue statistics:', revenueError);
+                        // Continue processing even if revenue recording fails
+                    }
+                }
+            } catch (stripeError) {
+                console.error('Stripe payment failed:', stripeError);
+                await undoBooking();
+                return res.status(400).json({
+                    message: 'Payment processing failed',
+                    error: stripeError.message
+                });
+            }
+        } else {
+            // For free reservations, mark payment as completed
+            if (totalPrice === 0) {
+                console.log('Free reservation - setting payment status to completed');
+                paymentStatus = 'completed';
+            }
+        }
+
         // Create a permit if needed and none exists yet
-        let newPermit = null;
         if (lot.rateType === 'Permit-based' && !permitCompatible && totalPrice > 0) {
             try {
                 console.log('Creating new permit for permit-based reservation');
@@ -1219,8 +1158,9 @@ router.post('/', verifyToken, async (req, res) => {
                     console.error('Error creating permit notification:', notificationError);
                 }
             } catch (permitError) {
+                // The user paid for this permit, so don't keep the money without it
                 console.error('Error creating permit:', permitError);
-                // Don't fail the entire request if permit creation fails
+                throw permitError;
             }
         }
 
@@ -1266,8 +1206,7 @@ router.post('/', verifyToken, async (req, res) => {
             status: reservationStatus,
             usedExistingPermit: permitCompatible,
             compatiblePermitId: compatiblePermitId,
-            // Add explicit free reservation flag if client sent it or if time-based rules apply
-            isFreeReservation: req.body.isFreeReservation === true || totalPrice === 0,
+            isFreeReservation: totalPrice === 0,
             freeReason: req.body.freeReason || freeReason,
             // Add field to track if time-based rules applied
             adjustedForTimeRules: adjustedForTimeRules,
@@ -1283,9 +1222,9 @@ router.post('/', verifyToken, async (req, res) => {
         // Save the reservation
         const savedReservation = await reservation.save();
 
-        // Update the lot's available spaces
-        lot.availableSpaces -= 1;
-        await lot.save();
+        // The booking is final, so a later error must not release the space or refund the payment
+        claimedLotId = null;
+        chargedPaymentIntentId = null;
 
         // Create notification
         try {
@@ -1350,6 +1289,11 @@ router.post('/', verifyToken, async (req, res) => {
         });
     } catch (error) {
         console.error('Error creating reservation:', error);
+        try {
+            await undoBooking();
+        } catch (undoError) {
+            console.error('Failed to undo reservation after an error:', undoError);
+        }
         res.status(500).json({ message: 'An error occurred while creating the reservation', error: error.message });
     }
 });
