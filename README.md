@@ -2,7 +2,9 @@
 
 ParkWise is a web app for parking at Stony Brook University. Students, faculty and visitors can find a lot near their building, reserve and pay for a space, and manage permits and citations. Admins manage lots, users, permits and revenue.
 
-You can run it locally or [deploy it to Vercel](VERCEL_DEPLOYMENT.md).
+**Live site:** https://parkwise-lake.vercel.app
+
+Payments are in Stripe's test mode, and an admin approves each new account before it can sign in. You can also run it locally or [deploy your own copy to Vercel](VERCEL_DEPLOYMENT.md).
 
 **CSE 416, Professor Abid Malik. Team SBU11:** Tahir Tuzun, Srinesh Ramesh, Andrew Moscheni, Anten Manuuel
 
